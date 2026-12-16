@@ -53,6 +53,8 @@ const defaultQueryClient = new QueryClient({
     queries: {
       staleTime: 15_000,
       refetchOnWindowFocus: false,
+      retry: 2,
+      retryDelay: (attempt) => Math.min(1500 * 2 ** attempt, 6000),
     },
   },
 });

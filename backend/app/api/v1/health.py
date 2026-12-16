@@ -33,6 +33,7 @@ def health_check(
         tagline="Visibility into the unseen.",
         version=settings.app_version,
         environment=settings.obscura_env,
+        public_demo_mode=settings.public_demo_mode,
         database_dialect=dialect,
         database_connected=db_ok,
         simulated_environment_notice=(

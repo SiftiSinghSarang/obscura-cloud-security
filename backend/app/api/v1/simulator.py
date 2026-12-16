@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.csv_safety import sanitize_csv_row
 from app.core.security import AuthPrincipal, get_current_principal
 from app.db.bootstrap import record_audit_event
@@ -372,6 +373,15 @@ def save_simulation_scenario(
     principal: AuthPrincipal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ) -> SavedScenarioResponse:
+    if get_settings().public_demo_mode:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Public read-only demo mode prevents persisting scenarios to the shared "
+                "database. Interactive What-If simulations and Budget Optimization remain "
+                "fully functional without saving."
+            ),
+        )
     sc, _, res_dicts, _, pol_defs, risk_cfg, resolved_keys = _load_scenario_inputs(
         db,
         payload.scenario,
@@ -431,6 +441,11 @@ def duplicate_saved_scenario(
     principal: AuthPrincipal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ) -> SavedScenarioResponse:
+    if get_settings().public_demo_mode:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Public read-only demo mode prevents duplicating scenarios in the shared DB.",
+        )
     orig = db.scalar(select(SimulationScenario).where(SimulationScenario.id == sim_id))
     if orig is None:
         raise HTTPException(status_code=404, detail="Saved simulation scenario not found.")
@@ -462,6 +477,11 @@ def delete_saved_scenario(
     principal: AuthPrincipal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
+    if get_settings().public_demo_mode:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Public read-only demo mode prevents deleting scenarios from the shared DB.",
+        )
     row = db.scalar(select(SimulationScenario).where(SimulationScenario.id == sim_id))
     if row is None:
         raise HTTPException(status_code=404, detail="Saved simulation scenario not found.")

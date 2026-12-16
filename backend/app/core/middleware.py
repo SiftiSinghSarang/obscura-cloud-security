@@ -20,17 +20,25 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "Permissions-Policy",
             "camera=(), microphone=(), geolocation=(), payment=()",
         )
-        # Allow Swagger/ReDoc UI assets on /docs and /redoc while enforcing strict CSP elsewhere
+        # Allow Swagger/ReDoc UI assets on /docs and /redoc; keep scripts strictly 'self'
+        # while allowing React Flow / Recharts inline styles and blob/data exports on SPA routes.
         if request.url.path in {"/docs", "/redoc", "/openapi.json"}:
             response.headers.setdefault(
                 "Content-Security-Policy",
                 "default-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; "
                 "img-src 'self' data:;",
             )
-        else:
+        elif request.url.path.startswith("/api/"):
             response.headers.setdefault(
                 "Content-Security-Policy",
                 "default-src 'self'; frame-ancestors 'none'; base-uri 'self';",
+            )
+        else:
+            response.headers.setdefault(
+                "Content-Security-Policy",
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; "
+                "frame-ancestors 'none'; base-uri 'self';",
             )
         return response
 
@@ -48,10 +56,18 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._hits.clear()
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        if request.url.path in {"/api/v1/health", "/health", "/docs", "/openapi.json"}:
+        path = request.url.path
+        if (
+            path in {"/api/v1/health", "/health", "/docs", "/openapi.json"}
+            or path.startswith("/assets/")
+        ):
             return await call_next(request)
 
-        client_ip = request.client.host if request.client else "unknown"
+        forwarded_for = request.headers.get("x-forwarded-for")
+        if forwarded_for:
+            client_ip = forwarded_for.split(",")[0].strip()
+        else:
+            client_ip = request.client.host if request.client else "unknown"
         now = time.monotonic()
         bucket = self._hits[client_ip]
 

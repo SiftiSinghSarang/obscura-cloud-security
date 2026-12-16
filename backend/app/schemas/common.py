@@ -12,6 +12,7 @@ class HealthResponse(BaseModel):
     tagline: str
     version: str
     environment: str
+    public_demo_mode: bool = False
     database_dialect: str
     database_connected: bool
     simulated_environment_notice: str

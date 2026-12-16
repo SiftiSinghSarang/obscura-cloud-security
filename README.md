@@ -10,7 +10,7 @@
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-501B3D?style=flat-square)
 ![React 18 + TypeScript](https://img.shields.io/badge/React_18-TypeScript-7B2465?style=flat-square)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-3D0C2E?style=flat-square)
-![Backend Tests](https://img.shields.io/badge/Pytest-114%2F114_Passed-216944?style=flat-square)
+![Backend Tests](https://img.shields.io/badge/Pytest-116%2F116_Passed-216944?style=flat-square)
 ![Backend Coverage](https://img.shields.io/badge/Backend_Coverage-94%25-216944?style=flat-square)
 ![Frontend Core Coverage](https://img.shields.io/badge/Frontend_Core_Coverage-93.2%25-216944?style=flat-square)
 ![Frontend Tests](https://img.shields.io/badge/Vitest_%2B_Playwright-26%2F26_Passed-216944?style=flat-square)
@@ -127,7 +127,7 @@ npm ci
 npm run dev
 ```
 
-For production/public demo hardening (`OBSCURA_ENV=production`, mandatory non-default `JWT_SECRET_KEY` and demo passwords, `OBSCURA_PUBLIC_DEMO_MODE=true`), see [docs/deployment.md](docs/deployment.md).
+For single-service free deployment on **Render** (using [`Dockerfile`](Dockerfile) and [`render.yaml`](render.yaml) with `OBSCURA_ENV=production` and read-only `OBSCURA_PUBLIC_DEMO_MODE=true`), see [docs/deployment.md](docs/deployment.md).
 
 ---
 
@@ -208,7 +208,7 @@ backend/.venv/bin/python experiments/scripts/generate_charts.py \
 
 | Suite | Result | Coverage / Verification Details |
 |---|---|---|
-| **Backend Pytest** | **114 / 114 passed** | **94% line coverage** (`5,503` stmts; core engines `94%–99%`), including $O(2^n)$ Knapsack optimality & production secret enforcement |
+| **Backend Pytest** | **116 / 116 passed** | **94% line coverage** (`5,503+` stmts; core engines `94%–99%`), including $O(2^n)$ Knapsack optimality, production secret guard, public demo DB immutability, & SPA routing |
 | **Frontend Vitest** | **24 / 24 passed** | **93.22% core business logic line coverage** (`src/lib`, `src/context`, `src/components`); **70.47% overall line coverage** across all 30 source files (0 files untested) |
 | **Playwright E2E** | **2 / 2 passed** | All 14 routes (0 console / 0 HTTP errors) + 6 responsive viewports (`1920px–375px`, 0px horizontal overflow) + keyboard focus |
 | **Linters, Types & Audit** | **0 errors / 0 warnings** | Ruff, ESLint (`--max-warnings=0`), `tsc --noEmit`, `npm audit` (`0` vulnerabilities) |

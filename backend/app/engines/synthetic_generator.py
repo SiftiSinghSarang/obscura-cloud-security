@@ -9,7 +9,16 @@ from typing import Any
 
 import yaml
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+
+def _resolve_repo_root() -> Path:
+    here = Path(__file__).resolve()
+    for candidate in (here.parents[2], here.parents[3]):
+        if (candidate / "synthetic-data" / "scenarios.yaml").exists():
+            return candidate
+    return here.parents[3]
+
+
+REPO_ROOT = _resolve_repo_root()
 DEFAULT_SCENARIOS_FILE = REPO_ROOT / "synthetic-data" / "scenarios.yaml"
 
 RESOURCE_TYPES: tuple[str, ...] = (

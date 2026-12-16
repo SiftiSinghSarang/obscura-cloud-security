@@ -70,6 +70,7 @@ class Settings(BaseSettings):
 
     default_scenario_slug: str = Field(default="enterprise", alias="DEFAULT_SCENARIO_SLUG")
     default_random_seed: int = Field(default=42, alias="DEFAULT_RANDOM_SEED")
+    static_dir: str | None = Field(default=None, alias="STATIC_DIR")
 
     @field_validator("jwt_secret_key")
     @classmethod

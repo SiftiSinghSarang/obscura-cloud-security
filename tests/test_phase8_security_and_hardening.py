@@ -175,3 +175,114 @@ def test_production_mode_rejects_debug_and_accepts_hardened_config():
     )
     assert hardened.obscura_env == "production"
     assert hardened.jwt_secret_key == strong_jwt
+
+
+def test_public_demo_mode_keeps_shared_db_immutable_while_allowing_simulations(
+    client,
+    test_settings,
+    monkeypatch,
+):
+    monkeypatch.setenv("OBSCURA_PUBLIC_DEMO_MODE", "true")
+    monkeypatch.setattr(test_settings, "public_demo_mode", True)
+    get_settings.cache_clear()
+    try:
+        health = client.get("/api/v1/health").json()
+        assert health["public_demo_mode"] is True
+
+        # Interactive What-If simulation MUST still succeed without mutating shared DB
+        sim = client.post(
+            "/api/v1/simulator/run",
+            json={
+                "scenario": "startup",
+                "encryption_target_pct": 95.0,
+                "mfa_target_pct": 95.0,
+                "backup_target_pct": None,
+                "logging_target_pct": None,
+                "data_classification_target_pct": None,
+                "ownership_target_pct": None,
+                "complete_access_reviews": False,
+                "reduce_unnecessary_permissions": False,
+                "deactivate_inactive_accounts": False,
+            },
+        )
+        assert sim.status_code == 200
+        assert sim.json()["simulated"]["posture_score"] >= sim.json()["current"]["posture_score"]
+
+        # Persistent scenario saves MUST be blocked in public demo mode
+        save_resp = client.post(
+            "/api/v1/simulator/scenarios",
+            json={
+                "scenario": "startup",
+                "name": "Should Not Persist",
+                "encryption_target_pct": 90.0,
+                "mfa_target_pct": None,
+                "backup_target_pct": None,
+                "logging_target_pct": None,
+                "data_classification_target_pct": None,
+                "ownership_target_pct": None,
+            },
+        )
+        assert save_resp.status_code == 403
+
+        # Remediation apply-fix MUST evaluate PASS in memory without mutating shared DB
+        board_before = client.get("/api/v1/remediation/board?scenario=startup&limit=10").json()
+        first_open = board_before["columns"]["open"][0]
+        fix_resp = client.post(
+            f"/api/v1/remediation/findings/{first_open['id']}/apply-fix",
+            json={"note": "Public demo simulation test"},
+        )
+        assert fix_resp.status_code == 200
+        fix_body = fix_resp.json()
+        assert fix_body["re_evaluation_outcome"] == "pass"
+        assert fix_body["simulated_only"] is True
+
+        # Verify finding is STILL open in the shared database
+        hist = client.get(f"/api/v1/remediation/findings/{first_open['id']}/history").json()
+        assert hist["status"] == "open"
+    finally:
+        monkeypatch.delenv("OBSCURA_PUBLIC_DEMO_MODE", raising=False)
+        get_settings.cache_clear()
+
+
+def test_single_service_spa_serving_handles_direct_refresh_api_404_and_traversal(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    static_dir = tmp_path / "static"
+    assets_dir = static_dir / "assets"
+    assets_dir.mkdir(parents=True)
+    (static_dir / "index.html").write_text("<!doctype html><div id='root'>OBSCURA SPA</div>")
+    (assets_dir / "bundle.js").write_text("console.log('obscura');")
+    secret_outside = tmp_path / "outside.txt"
+    secret_outside.write_text("DO_NOT_SERVE")
+
+    cfg = Settings(
+        _env_file=None,
+        OBSCURA_ENV="test",
+        DATABASE_URL=f"sqlite:///{tmp_path / 'spa_test.db'}",
+        STATIC_DIR=str(static_dir),
+    )
+    spa_app = create_app(settings_override=cfg)
+    with TestClient(spa_app) as spa_client:
+        # Root and deep client-side routes return index.html (200 OK)
+        for route in ("/", "/inventory", "/risk-simulator", "/research-lab", "/settings"):
+            r = spa_client.get(route)
+            assert r.status_code == 200
+            assert "OBSCURA SPA" in r.text
+            assert "script-src 'self'" in r.headers.get("content-security-policy", "")
+
+        # Hashed asset bundle served without API rate-limit header
+        asset_r = spa_client.get("/assets/bundle.js")
+        assert asset_r.status_code == 200
+        assert "console.log('obscura')" in asset_r.text
+        assert "x-ratelimit-limit" not in asset_r.headers
+
+        # Unknown API route returns JSON 404 (never index.html)
+        bad_api = spa_client.get("/api/v1/does-not-exist")
+        assert bad_api.status_code == 404
+        assert bad_api.headers["content-type"].startswith("application/json")
+
+        # Path traversal attempt never leaks outside static_dir
+        trav = spa_client.get("/../outside.txt")
+        assert "DO_NOT_SERVE" not in trav.text

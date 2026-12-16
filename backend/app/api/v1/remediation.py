@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.audit_helper import record_audit_event
+from app.core.config import get_settings
 from app.core.security import AuthPrincipal, get_current_principal
 from app.db.models import (
     CloudResource,
@@ -393,6 +394,22 @@ def update_remediation_finding(
     posture_after = _compute_scenario_posture(db, sc)
     delta = round(posture_after - posture_before, 2)
 
+    if get_settings().public_demo_mode:
+        resp = {
+            "finding_id": f.id,
+            "finding_uid": f"FND-{f.id:05d}",
+            "status": f.status,
+            "assignee": f.assignee,
+            "due_date": f.due_date.isoformat() if f.due_date else None,
+            "notes": f.notes,
+            "posture_before": posture_before,
+            "posture_after": posture_after,
+            "posture_delta": delta,
+            "simulated_only": True,
+        }
+        db.rollback()
+        return resp
+
     db.add(
         RemediationEvent(
             finding_id=f.id,
@@ -493,6 +510,27 @@ def apply_remediation_fix(
     posture_after = _compute_scenario_posture(db, sc)
     delta = round(posture_after - posture_before, 2)
 
+    if get_settings().public_demo_mode:
+        resp = {
+            "finding_id": f.id,
+            "finding_uid": f"FND-{f.id:05d}",
+            "resource_uid": res.resource_uid,
+            "policy_code": pol.policy_code,
+            "change_applied": (
+                f"{change_summary} (Public Demo Mode: verified in memory; "
+                "shared database preserved)"
+            ),
+            "re_evaluation_outcome": re_eval.outcome,
+            "re_evaluation_reason": re_eval.reason,
+            "status": f.status,
+            "posture_before": posture_before,
+            "posture_after": posture_after,
+            "posture_delta": delta,
+            "simulated_only": True,
+        }
+        db.rollback()
+        return resp
+
     db.add(
         RemediationEvent(
             finding_id=f.id,
@@ -550,6 +588,19 @@ def reset_demo_environment(
     sc = resolve_scenario(db, scenario)
     if sc is None:
         raise HTTPException(status_code=404, detail="Scenario not found.")
+
+    if get_settings().public_demo_mode:
+        posture_current = _compute_scenario_posture(db, sc)
+        return {
+            "scenario_slug": sc.slug,
+            "scenario_name": sc.name,
+            "seed": sc.seed,
+            "posture_score": posture_current,
+            "message": (
+                f"Public Demo Mode keeps '{sc.name}' (seed-{sc.seed}) at its clean "
+                "immutable baseline automatically."
+            ),
+        }
 
     ensure_scenario_seeded(db, sc, force_reseed=True)
     posture_restored = _compute_scenario_posture(db, sc)

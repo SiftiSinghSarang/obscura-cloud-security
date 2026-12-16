@@ -10,7 +10,15 @@ from jsonschema import Draft202012Validator, ValidationError
 
 PolicyOutcome = Literal["pass", "fail", "not_applicable", "unknown"]
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+def _resolve_repo_root() -> Path:
+    here = Path(__file__).resolve()
+    for candidate in (here.parents[2], here.parents[3]):
+        if (candidate / "policies" / "defensive_policies.yaml").exists():
+            return candidate
+    return here.parents[3]
+
+
+REPO_ROOT = _resolve_repo_root()
 DEFAULT_POLICY_FILE = REPO_ROOT / "policies" / "defensive_policies.yaml"
 DEFAULT_SCHEMA_FILE = REPO_ROOT / "policies" / "policy.schema.json"
 

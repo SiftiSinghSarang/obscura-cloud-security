@@ -1,0 +1,43 @@
+# Render Blueprint — OBSCURA Single-Service Free Public Demo (FastAPI + React SPA)
+# Deploy via Render Dashboard -> New -> Blueprint -> connect GitHub repository.
+# FastAPI serves both the compiled React frontend (/app/static) and /api/v1/* on
+# a single public HTTPS URL. Uses container-local SQLite seeded deterministically
+# on startup so the public demo always runs with a clean synthetic baseline and
+# zero expiring external databases.
+
+services:
+  - type: web
+    name: obscura-cloud-security
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: OBSCURA_ENV
+        value: production
+      - key: OBSCURA_PUBLIC_DEMO_MODE
+        value: "true"
+      - key: OBSCURA_DEBUG
+        value: "false"
+      - key: DEMO_READ_ONLY_ENABLED
+        value: "true"
+      - key: SEED_DEMO_ACCOUNTS
+        value: "false"
+      - key: DATABASE_URL
+        value: sqlite:///./data/obscura.db
+      - key: STATIC_DIR
+        value: /app/static
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: RATE_LIMIT_REQUESTS_PER_MINUTE
+        value: "60"
+      - key: DEFAULT_SCENARIO_SLUG
+        value: enterprise
+      - key: DEFAULT_RANDOM_SEED
+        value: "42"
