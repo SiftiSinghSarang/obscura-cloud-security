@@ -1,0 +1,27 @@
+experiment_id: "obscura-30seed-baseline-study-v1"
+name: "30-Seed Enterprise Prioritization Study (1,500 Paired Trials)"
+mode: "full"
+seed_start: 1000
+num_seeds: 30
+scenarios:
+  - enterprise
+dataset_sizes:
+  - 100
+  - 300
+budget_mode: "fixed_cad"
+budgets:
+  - 1000
+  - 2500
+  - 5000
+  - 10000
+  - 25000
+algorithms:
+  - severity_first
+  - context_aware
+  - risk_per_effort
+  - knapsack_01
+  - random_baseline
+hourly_rate_cad: 145.0
+aggregation_method: "dominant_bounded_residual"
+missing_data_strategy: "conservative_midpoint"
+output_dir: "experiments/results/study_30seed_enterprise"

@@ -1,0 +1,13 @@
+{
+  "python_version": "3.12.16",
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "processor": "arm",
+  "numpy_version": "2.2.1",
+  "scipy_version": "1.18.1",
+  "opendp_version": "0.16.0",
+  "reportlab_version": "4.2.5",
+  "fastapi_version": "0.115.6",
+  "sqlalchemy_version": "2.0.36",
+  "obscura_version": "0.7.0-phase7"
+}

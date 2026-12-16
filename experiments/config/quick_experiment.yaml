@@ -1,0 +1,25 @@
+experiment_id: "obscura-quick-pilot-v1"
+name: "Quick Interactive Pilot Study"
+mode: "quick"
+seed_start: 1000
+num_seeds: 5
+scenarios:
+  - enterprise
+dataset_sizes:
+  - 100
+  - 300
+budget_mode: "fixed_cad"
+budgets:
+  - 1000
+  - 5000
+  - 10000
+algorithms:
+  - severity_first
+  - context_aware
+  - risk_per_effort
+  - knapsack_01
+  - random_baseline
+hourly_rate_cad: 145.0
+aggregation_method: "dominant_bounded_residual"
+missing_data_strategy: "conservative_midpoint"
+output_dir: "experiments/results/quick_pilot"

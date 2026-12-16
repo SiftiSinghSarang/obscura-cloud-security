@@ -1,0 +1,634 @@
+schema_version: "1.0"
+policies:
+  # ---------------------------------------------------------------------------
+  # 1. ENCRYPTION COVERAGE (4 policies)
+  # ---------------------------------------------------------------------------
+  - policy_code: OBS-ENC-001
+    title: Storage, database, and backup encryption at rest required
+    description: Synthetic storage buckets, managed databases, and backup repositories must enforce encryption at rest.
+    category: encryption
+    severity: critical
+    applicability:
+      resource_types: [storage_bucket, managed_database, backup_resource]
+    expected_state:
+      attribute: encryption_at_rest
+      operator: equals
+      value: true
+    remediation_guidance: Enable cloud KMS-managed AES-256 encryption at rest and enforce encryption policy defaults on new objects.
+    effort_hours: 3.0
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: PR.DS (Data Security - Data-at-Rest Protection)
+      - framework: ISO 27001
+        concept: Use of Cryptography
+      - framework: GDPR
+        concept: Security of Processing (Art. 32)
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-ENC-002
+    title: TLS encryption in transit enforced
+    description: Compute nodes, applications, databases, and storage endpoints must enforce modern TLS encryption in transit.
+    category: encryption
+    severity: high
+    applicability:
+      resource_types: [virtual_machine, storage_bucket, managed_database, application]
+    expected_state:
+      attribute: encryption_in_transit
+      operator: equals
+      value: true
+    remediation_guidance: Require TLS 1.2+ on all listeners and disable plaintext HTTP/database transport protocols.
+    effort_hours: 2.5
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: PR.DS (Data Security - Data-in-Transit Protection)
+      - framework: CIS Controls
+        concept: Data Protection (Encrypt Data in Transit)
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-ENC-003
+    title: Automatic cryptographic key rotation enabled
+    description: Synthetic encryption keys must have automated annual key rotation enabled to limit cryptographic exposure windows.
+    category: encryption
+    severity: high
+    applicability:
+      resource_types: [encryption_key]
+    expected_state:
+      attribute: attributes.key_rotation_enabled
+      operator: equals
+      value: true
+    remediation_guidance: Enable automated key rotation schedules in the cloud KMS vault for all customer-managed keys.
+    effort_hours: 1.5
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: PR.DS (Cryptographic Key Management)
+      - framework: ISO 27001
+        concept: Cryptographic Key Lifecycle Management
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-ENC-004
+    title: Encryption key age within 365-day maximum
+    description: Active encryption keys must not exceed 365 simulated days since their last rotation event.
+    category: encryption
+    severity: medium
+    applicability:
+      resource_types: [encryption_key]
+    expected_state:
+      attribute: attributes.key_age_days
+      operator: lte
+      value: 365
+    remediation_guidance: Trigger a managed key rotation and re-wrap dependent data encryption keys.
+    effort_hours: 2.0
+    control_refs:
+      - framework: SOC 2
+        concept: Logical Access & Cryptographic Controls
+    enabled: true
+    version: "1.0.0"
+
+  # ---------------------------------------------------------------------------
+  # 2. MULTI-FACTOR AUTHENTICATION (2 policies)
+  # ---------------------------------------------------------------------------
+  - policy_code: OBS-MFA-001
+    title: Multi-factor authentication enabled for identity accounts
+    description: All simulated human identity accounts must enforce multi-factor authentication at sign-in.
+    category: mfa
+    severity: critical
+    applicability:
+      resource_types: [identity_account]
+    expected_state:
+      attribute: attributes.mfa_enabled
+      operator: equals
+      value: true
+    remediation_guidance: Enforce conditional access policies requiring MFA enrollment prior to console or API session issuance.
+    effort_hours: 2.0
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: PR.AA (Identity Management & Authentication)
+      - framework: CIS Controls
+        concept: Access Control Management (Require MFA)
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-MFA-002
+    title: Phishing-resistant MFA enforced for production identities
+    description: Human identities with production access should use phishing-resistant FIDO2/hardware MFA factors.
+    category: mfa
+    severity: high
+    applicability:
+      resource_types: [identity_account]
+      environments: [prod]
+    expected_state:
+      attribute: attributes.phishing_resistant_mfa
+      operator: equals
+      value: true
+    remediation_guidance: Upgrade production privileged identities from SMS/OTP to FIDO2 security keys or passkeys.
+    effort_hours: 3.0
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: PR.AA (Strong Authentication)
+      - framework: SOC 2
+        concept: Logical Access Controls
+    enabled: true
+    version: "1.0.0"
+
+  # ---------------------------------------------------------------------------
+  # 3. BACKUP COVERAGE (3 policies)
+  # ---------------------------------------------------------------------------
+  - policy_code: OBS-BKP-001
+    title: Automated backups enabled for stateful resources
+    description: Managed databases, storage buckets, and compute instances must participate in automated backup schedules.
+    category: backup
+    severity: high
+    applicability:
+      resource_types: [managed_database, storage_bucket, virtual_machine]
+    expected_state:
+      attribute: backup_enabled
+      operator: equals
+      value: true
+    remediation_guidance: Attach automated daily backup plans with documented RPO/RTO recovery targets.
+    effort_hours: 2.5
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: PR.IR (Technology Infrastructure Resilience)
+      - framework: CIS Controls
+        concept: Data Recovery (Automated Backups)
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-BKP-002
+    title: Backup recovery testing verified within 90 days
+    description: Backup vaults must undergo periodic restore verification to confirm data recoverability.
+    category: backup
+    severity: medium
+    applicability:
+      resource_types: [backup_resource]
+    expected_state:
+      attribute: attributes.backup_tested
+      operator: equals
+      value: true
+    remediation_guidance: Schedule automated quarterly restore drills into an isolated verification sandbox.
+    effort_hours: 3.5
+    control_refs:
+      - framework: CIS Controls
+        concept: Data Recovery (Test Data Recovery)
+      - framework: ISO 27001
+        concept: Information Backup & Continuity
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-BKP-003
+    title: Immutable backup lock enabled in production
+    description: Production backup resources must enable immutability / object lock to defend against ransomware deletion.
+    category: backup
+    severity: critical
+    applicability:
+      resource_types: [backup_resource]
+      environments: [prod]
+    expected_state:
+      attribute: attributes.immutable_backup
+      operator: equals
+      value: true
+    remediation_guidance: Enable WORM vault lock policies and restrict backup deletion privileges to break-glass governance.
+    effort_hours: 3.0
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: PR.DS (Integrity & Protected Backups)
+      - framework: CIS Controls
+        concept: Data Recovery (Isolated/Protected Backups)
+    enabled: true
+    version: "1.0.0"
+
+  # ---------------------------------------------------------------------------
+  # 4. DATA CLASSIFICATION (2 policies)
+  # ---------------------------------------------------------------------------
+  - policy_code: OBS-CLS-001
+    title: Data sensitivity classification tag assigned
+    description: Data stores, applications, and backup resources must declare a formal data classification tag.
+    category: data_classification
+    severity: medium
+    applicability:
+      resource_types: [storage_bucket, managed_database, application, backup_resource]
+    expected_state:
+      attribute: data_classified
+      operator: equals
+      value: true
+    remediation_guidance: Enforce mandatory data-sensitivity classification tags in infrastructure-as-code templates.
+    effort_hours: 1.5
+    control_refs:
+      - framework: ISO 27001
+        concept: Classification of Information
+      - framework: PIPEDA
+        concept: Safeguards & Accountability
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-CLS-002
+    title: Automated DLP inspection active for restricted data stores
+    description: Storage buckets and databases holding restricted synthetic data must enable automated DLP inspection.
+    category: data_classification
+    severity: high
+    applicability:
+      resource_types: [storage_bucket, managed_database]
+      data_sensitivities: [restricted]
+    expected_state:
+      attribute: attributes.dlp_enabled
+      operator: equals
+      value: true
+    remediation_guidance: Enable automated sensitive-data discovery and loss-prevention scanning on restricted repositories.
+    effort_hours: 4.0
+    control_refs:
+      - framework: GDPR
+        concept: Data Protection by Design & Default (Art. 25)
+      - framework: PIPEDA
+        concept: Limiting Use, Disclosure, and Retention
+    enabled: true
+    version: "1.0.0"
+
+  # ---------------------------------------------------------------------------
+  # 5. LOGGING COVERAGE (3 policies)
+  # ---------------------------------------------------------------------------
+  - policy_code: OBS-LOG-001
+    title: Security audit logging enabled
+    description: Compute, storage, database, network, and application resources must emit security audit logs.
+    category: logging
+    severity: high
+    applicability:
+      resource_types: [virtual_machine, storage_bucket, managed_database, virtual_network, application]
+    expected_state:
+      attribute: logging_enabled
+      operator: equals
+      value: true
+    remediation_guidance: Enable control-plane and data-plane audit logging and route telemetry to a central log sink.
+    effort_hours: 2.0
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: DE.CM (Continuous Monitoring)
+      - framework: CIS Controls
+        concept: Audit Log Management
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-LOG-002
+    title: Immutable log storage enabled on logging services
+    description: Central logging services must enforce log file integrity validation and immutable retention locks.
+    category: logging
+    severity: high
+    applicability:
+      resource_types: [logging_service]
+    expected_state:
+      attribute: attributes.log_immutable
+      operator: equals
+      value: true
+    remediation_guidance: Enable cryptographic log digest validation and append-only storage locks on audit log sinks.
+    effort_hours: 2.5
+    control_refs:
+      - framework: CIS Controls
+        concept: Audit Log Management (Protect Audit Logs)
+      - framework: SOC 2
+        concept: System Monitoring & Integrity
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-LOG-003
+    title: Centralized SIEM forwarding active in production
+    description: Production logging services must forward high-priority alerts to a centralized security analytics pipeline.
+    category: logging
+    severity: medium
+    applicability:
+      resource_types: [logging_service]
+      environments: [prod]
+    expected_state:
+      attribute: attributes.siem_forwarding
+      operator: equals
+      value: true
+    remediation_guidance: Configure real-time event streaming from production logging sinks to the central SIEM collector.
+    effort_hours: 3.0
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: DE.AE (Adverse Event Analysis)
+    enabled: true
+    version: "1.0.0"
+
+  # ---------------------------------------------------------------------------
+  # 6. ACCESS REVIEW REQUIREMENTS (2 policies)
+  # ---------------------------------------------------------------------------
+  - policy_code: OBS-REV-001
+    title: Periodic identity access review completed within 90 days
+    description: Human and service identities must undergo documented entitlement reviews at least every 90 days.
+    category: access_review
+    severity: high
+    applicability:
+      resource_types: [identity_account, service_identity]
+    expected_state:
+      attribute: attributes.access_review_days_ago
+      operator: lte
+      value: 90
+    remediation_guidance: Execute quarterly access recertification and revoke unconfirmed role assignments.
+    effort_hours: 2.0
+    control_refs:
+      - framework: ISO 27001
+        concept: Access Rights Review
+      - framework: SOC 2
+        concept: Periodic User Access Reviews
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-REV-002
+    title: Inactive identity accounts deactivated after 90 days
+    description: Simulated identity accounts with more than 90 days of inactivity must be deactivated to reduce orphaned access.
+    category: access_review
+    severity: medium
+    applicability:
+      resource_types: [identity_account]
+    expected_state:
+      attribute: attributes.inactive_days
+      operator: lte
+      value: 90
+    remediation_guidance: Automate dormant account suspension workflows for identities inactive beyond 90 days.
+    effort_hours: 1.5
+    control_refs:
+      - framework: CIS Controls
+        concept: Account Management (Disable Dormant Accounts)
+      - framework: NIST CSF 2.0
+        concept: PR.AA (Identity Lifecycle Management)
+    enabled: true
+    version: "1.0.0"
+
+  # ---------------------------------------------------------------------------
+  # 7. LEAST-PRIVILEGE PRINCIPLES (3 policies)
+  # ---------------------------------------------------------------------------
+  - policy_code: OBS-LP-001
+    title: No excessive or wildcard permissions on human identities
+    description: Human identities must follow least-privilege boundaries without unassigned administrative wildcards.
+    category: least_privilege
+    severity: critical
+    applicability:
+      resource_types: [identity_account]
+    expected_state:
+      attribute: attributes.excessive_permissions
+      operator: equals
+      value: false
+    remediation_guidance: Replace broad wildcard roles with task-scoped least-privilege policies and just-in-time elevation.
+    effort_hours: 3.5
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: PR.AA (Least Privilege & Separation of Duties)
+      - framework: CIS Controls
+        concept: Access Control Management
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-LP-002
+    title: Service identities restricted to scoped workload privileges
+    description: Non-human service identities must not possess excessive cross-environment administrative privileges.
+    category: least_privilege
+    severity: high
+    applicability:
+      resource_types: [service_identity]
+    expected_state:
+      attribute: attributes.excessive_permissions
+      operator: equals
+      value: false
+    remediation_guidance: Scope service identity policies to exact resource ARNs/IDs and rotate short-lived workload tokens.
+    effort_hours: 3.0
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: PR.AA (Non-Human Identity Governance)
+      - framework: ISO 27001
+        concept: Privilege Management
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-LP-003
+    title: Restrict direct public exposure of confidential or restricted assets
+    description: Databases, storage buckets, and VMs storing confidential or restricted data must not be publicly exposed.
+    category: least_privilege
+    severity: critical
+    applicability:
+      resource_types: [managed_database, storage_bucket, virtual_machine]
+      data_sensitivities: [confidential, restricted]
+    expected_state:
+      attribute: exposure_level
+      operator: not_equals
+      value: public
+    remediation_guidance: Remove public ingress rules, block public bucket ACLs, and route traffic over private endpoints.
+    effort_hours: 4.5
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: PR.IR (Network Boundary Protection)
+      - framework: CIS Controls
+        concept: Network Infrastructure Management
+    enabled: true
+    version: "1.0.0"
+
+  # ---------------------------------------------------------------------------
+  # 8. RESOURCE OWNERSHIP (2 policies)
+  # ---------------------------------------------------------------------------
+  - policy_code: OBS-OWN-001
+    title: Named technical owner assigned to every cloud resource
+    description: Every synthetic cloud resource must specify an accountable engineering owner for incident response.
+    category: ownership
+    severity: low
+    applicability:
+      resource_types:
+        - virtual_machine
+        - storage_bucket
+        - managed_database
+        - virtual_network
+        - application
+        - encryption_key
+        - logging_service
+        - backup_resource
+    expected_state:
+      attribute: owner
+      operator: not_empty
+      value: true
+    remediation_guidance: Require an accountable owner tag via cloud organization policies and CI/CD pre-deployment checks.
+    effort_hours: 1.0
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: ID.AM (Asset Management & Accountability)
+      - framework: CIS Controls
+        concept: Enterprise Asset Inventory
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-OWN-002
+    title: Production asset governance metadata documented
+    description: Production workloads and data stores must declare an approved business unit and criticality tier.
+    category: ownership
+    severity: low
+    applicability:
+      resource_types: [application, managed_database, storage_bucket, virtual_machine]
+      environments: [prod]
+    expected_state:
+      attribute: attributes.cost_center_documented
+      operator: equals
+      value: true
+    remediation_guidance: Populate cost-center and business-tier tags across all production cloud deployments.
+    effort_hours: 1.0
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: GV.RM (Risk Management Governance)
+    enabled: true
+    version: "1.0.0"
+
+  # ---------------------------------------------------------------------------
+  # 9. RETENTION REQUIREMENTS (2 policies)
+  # ---------------------------------------------------------------------------
+  - policy_code: OBS-RET-001
+    title: Minimum 90-day retention on logging and backup resources
+    description: Audit log services and backup repositories must retain synthetic records for at least 90 days.
+    category: retention
+    severity: medium
+    applicability:
+      resource_types: [logging_service, backup_resource]
+    expected_state:
+      attribute: retention_days
+      operator: gte
+      value: 90
+    remediation_guidance: Increase retention lifecycle policies on audit log sinks and backup vaults to at least 90 days.
+    effort_hours: 1.5
+    control_refs:
+      - framework: CIS Controls
+        concept: Audit Log Management (Log Retention)
+      - framework: SOC 2
+        concept: Availability & Audit Evidence Retention
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-RET-002
+    title: Restricted personal data retention bounded within 365 days
+    description: Data stores containing restricted synthetic personal data must enforce upper retention bounds (<= 365 days).
+    category: retention
+    severity: medium
+    applicability:
+      resource_types: [storage_bucket, managed_database]
+      data_sensitivities: [restricted]
+    expected_state:
+      attribute: retention_days
+      operator: lte
+      value: 365
+    remediation_guidance: Configure automated data lifecycle expiration rules aligned with privacy minimization schedules.
+    effort_hours: 2.5
+    control_refs:
+      - framework: GDPR
+        concept: Storage Limitation Principle (Art. 5(1)(e))
+      - framework: PIPEDA
+        concept: Limiting Use, Disclosure, and Retention
+    enabled: true
+    version: "1.0.0"
+
+  # ---------------------------------------------------------------------------
+  # 10. ENVIRONMENT SEPARATION (2 policies)
+  # ---------------------------------------------------------------------------
+  - policy_code: OBS-SEP-001
+    title: Production virtual networks isolated from non-production peering
+    description: Production virtual networks must enforce strict routing separation from development and testing networks.
+    category: environment_separation
+    severity: high
+    applicability:
+      resource_types: [virtual_network]
+      environments: [prod]
+    expected_state:
+      attribute: attributes.prod_isolated
+      operator: equals
+      value: true
+    remediation_guidance: Remove transitive peering between non-production and production VPCs/VNets and enforce firewall boundaries.
+    effort_hours: 4.0
+    control_refs:
+      - framework: ISO 27001
+        concept: Separation of Development, Testing and Production Environments
+      - framework: NIST CSF 2.0
+        concept: PR.IR (Network Segmentation)
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-SEP-002
+    title: Non-production environments must not store restricted data
+    description: Development and testing databases and storage buckets must not hold restricted production data sensitivity tiers.
+    category: environment_separation
+    severity: critical
+    applicability:
+      resource_types: [storage_bucket, managed_database]
+      environments: [dev, test]
+    expected_state:
+      attribute: data_sensitivity
+      operator: not_equals
+      value: restricted
+    remediation_guidance: Replace restricted production datasets in dev/test with synthetic or anonymized test fixtures.
+    effort_hours: 3.5
+    control_refs:
+      - framework: GDPR
+        concept: Data Minimization (Art. 5(1)(c))
+      - framework: ISO 27001
+        concept: Test Information Protection
+    enabled: true
+    version: "1.0.0"
+
+  # ---------------------------------------------------------------------------
+  # 11. SECURITY GOVERNANCE (3 policies)
+  # ---------------------------------------------------------------------------
+  - policy_code: OBS-GOV-001
+    title: Security architecture review approved for production applications
+    description: Production business applications must record a completed security governance review before deployment.
+    category: governance
+    severity: medium
+    applicability:
+      resource_types: [application]
+      environments: [prod]
+    expected_state:
+      attribute: attributes.governance_approved
+      operator: equals
+      value: true
+    remediation_guidance: Complete threat modeling and defensive architecture sign-off prior to production release.
+    effort_hours: 3.0
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: GV.OV (Oversight & Governance)
+      - framework: SOC 2
+        concept: Change Management Governance
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-GOV-002
+    title: Virtual network segmentation and flow telemetry configured
+    description: Virtual networks across environments must enforce subnet tiering and network flow logging.
+    category: governance
+    severity: medium
+    applicability:
+      resource_types: [virtual_network]
+    expected_state:
+      attribute: attributes.network_segmented
+      operator: equals
+      value: true
+    remediation_guidance: Segment public, application, and data subnets with explicit security group egress controls.
+    effort_hours: 3.5
+    control_refs:
+      - framework: CIS Controls
+        concept: Network Infrastructure Management (Segmentation)
+    enabled: true
+    version: "1.0.0"
+
+  - policy_code: OBS-GOV-003
+    title: Encryption keys active and HSM-backed
+    description: Cloud encryption keys must be hosted in an approved HSM-backed KMS protection tier.
+    category: governance
+    severity: high
+    applicability:
+      resource_types: [encryption_key]
+    expected_state:
+      attribute: attributes.hsm_backed
+      operator: equals
+      value: true
+    remediation_guidance: Migrate software-only keys to FIPS-validated HSM protection tiers in cloud KMS.
+    effort_hours: 2.5
+    control_refs:
+      - framework: NIST CSF 2.0
+        concept: PR.DS (Hardware-Backed Key Protection)
+      - framework: ISO 27001
+        concept: Cryptographic Governance
+    enabled: true
+    version: "1.0.0"

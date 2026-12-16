@@ -1,0 +1,11 @@
+budget_regime,inference_unit,n_independent_seeds,strategy,mean_isir,median_isir,std_isir,ci95_low,ci95_high,paired_diff_vs_severity,pct_improvement_vs_severity,selected_test,holm_adjusted_p,cohens_dz,rank_biserial_r,avg_weighted_risk_reduction,avg_remaining_critical,avg_biz_crit_improved,avg_policy_cov_delta_pct,avg_budget_util_pct,avg_runtime_ms,avg_memory_kb
+fixed_cad,independent_seed_cluster,30,severity_first,76.666,76.681,3.302,75.433,77.899,0.0,0.0,baseline,,,,674.12,80.53,4.74,1.92,97.4,0.477,14.76
+fixed_cad,independent_seed_cluster,30,context_aware,85.518,85.507,4.264,83.926,87.111,8.853,11.55,Paired t-test (normality not rejected),0.0,2.652,1.0,713.47,84.17,6.3,2.0,97.5,0.558,22.4
+fixed_cad,independent_seed_cluster,30,risk_per_effort,117.808,118.282,2.634,116.825,118.792,41.142,53.66,Paired t-test (normality not rejected),0.0,9.36,1.0,1871.21,89.61,21.35,2.68,96.8,0.584,21.91
+fixed_cad,independent_seed_cluster,30,knapsack_01,118.086,118.642,2.681,117.085,119.088,41.42,54.03,Paired t-test (normality not rejected),0.0,9.53,1.0,1878.97,89.58,21.48,2.69,98.1,4.94,48.34
+fixed_cad,independent_seed_cluster,30,random_baseline,80.065,80.374,1.984,79.324,80.806,3.399,4.43,Paired t-test (normality not rejected),2.3e-05,0.919,0.824,1000.26,86.92,7.07,2.21,97.2,0.251,5.83
+normalized_pct,independent_seed_cluster,30,severity_first,683.517,682.784,18.042,676.78,690.254,0.0,0.0,baseline,,,,7125.85,26.22,50.82,9.32,99.8,0.689,14.56
+normalized_pct,independent_seed_cluster,30,context_aware,690.739,690.189,18.716,683.75,697.727,7.222,1.06,Paired t-test (normality not rejected),0.0,2.281,1.0,7363.96,41.39,59.91,9.56,99.8,0.758,22.07
+normalized_pct,independent_seed_cluster,30,risk_per_effort,801.048,796.173,13.442,796.028,806.067,117.531,17.2,Paired t-test (normality not rejected),0.0,8.801,1.0,11287.64,65.68,93.27,11.02,99.5,0.896,21.91
+normalized_pct,independent_seed_cluster,30,knapsack_01,801.596,797.184,13.557,796.534,806.658,118.079,17.28,Paired t-test (normality not rejected),0.0,8.813,1.0,11297.34,65.57,93.41,11.05,99.9,7.01,589.46
+normalized_pct,independent_seed_cluster,30,random_baseline,697.365,696.627,13.949,692.157,702.574,13.849,2.03,Paired t-test (normality not rejected),0.0,1.278,0.91,8527.6,54.68,58.69,10.12,99.8,0.279,6.75

@@ -1,0 +1,64 @@
+name: OBSCURA CI
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend Lint & Test (Python 3.12)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Ruff lint
+        run: ruff check app ../tests
+      - name: Alembic migration check (SQLite)
+        env:
+          DATABASE_URL: sqlite:///./data/ci_test.db
+        run: |
+          mkdir -p data
+          alembic upgrade head
+      - name: Pytest suite
+        env:
+          DATABASE_URL: sqlite:///./data/ci_pytest.db
+          JWT_SECRET_KEY: ci-testing-secret-key-at-least-32-characters-long
+        run: pytest ../tests -v --cov=app --cov-report=term-missing
+
+  frontend:
+    name: Frontend Lint, Typecheck, Test & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: TypeScript typecheck
+        run: npm run typecheck
+      - name: Vitest + V8 coverage
+        run: npm run test:coverage
+      - name: Production build
+        run: npm run build

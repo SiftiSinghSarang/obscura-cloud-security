@@ -1,0 +1,64 @@
+scenarios:
+  - slug: startup
+    name: Small Startup
+    description: Simulated early-stage SaaS startup operating 300 synthetic resources primarily across AWS and GCP with fast-moving development teams and lighter baseline controls.
+    seed: 101
+    target_resource_count: 300
+    provider_weights:
+      aws: 0.50
+      azure: 0.15
+      gcp: 0.35
+    environment_weights:
+      prod: 0.38
+      test: 0.24
+      dev: 0.38
+    maturity_bias: -0.10
+    missing_telemetry_rate: 0.08
+
+  - slug: ecommerce
+    name: Growing E-Commerce Company
+    description: Simulated high-growth digital retail platform with 380 synthetic multi-cloud assets handling synthetic customer profiles, checkout pipelines, and order archives.
+    seed: 202
+    target_resource_count: 380
+    provider_weights:
+      aws: 0.45
+      azure: 0.30
+      gcp: 0.25
+    environment_weights:
+      prod: 0.46
+      test: 0.24
+      dev: 0.30
+    maturity_bias: -0.02
+    missing_telemetry_rate: 0.06
+
+  - slug: financial
+    name: Regulated Financial Organization
+    description: Simulated regulated financial institution with 450 synthetic multi-cloud resources, stricter baseline security controls, and high-sensitivity synthetic ledger and PII stores.
+    seed: 303
+    target_resource_count: 450
+    provider_weights:
+      aws: 0.35
+      azure: 0.45
+      gcp: 0.20
+    environment_weights:
+      prod: 0.54
+      test: 0.26
+      dev: 0.20
+    maturity_bias: 0.11
+    missing_telemetry_rate: 0.04
+
+  - slug: enterprise
+    name: Enterprise Multi-Cloud Environment
+    description: Simulated global enterprise spanning 540 synthetic AWS, Azure, and GCP resources across development, testing, and production business units.
+    seed: 42
+    target_resource_count: 540
+    provider_weights:
+      aws: 0.38
+      azure: 0.34
+      gcp: 0.28
+    environment_weights:
+      prod: 0.48
+      test: 0.24
+      dev: 0.28
+    maturity_bias: 0.03
+    missing_telemetry_rate: 0.06

@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: obscura-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-obscura}
+      POSTGRES_USER: ${POSTGRES_USER:-obscura}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-obscura_local_dev_pw}
+    ports:
+      - "5433:5432"
+    volumes:
+      - obscura_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-obscura} -d ${POSTGRES_DB:-obscura}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: obscura-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      OBSCURA_ENV: ${OBSCURA_ENV:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-obscura}:${POSTGRES_PASSWORD:-obscura_local_dev_pw}@postgres:5432/${POSTGRES_DB:-obscura}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-docker-secret-key-please-override-in-env-32chars}
+      CORS_ORIGINS: http://localhost:5174,http://127.0.0.1:5174,http://localhost:3000
+      DEMO_READ_ONLY_ENABLED: "true"
+      SEED_DEMO_ACCOUNTS: "true"
+    ports:
+      - "8001:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - ./policies:/app/policies:ro
+      - ./synthetic-data:/app/synthetic-data:ro
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:8001/api/v1
+    container_name: obscura-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5174:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  obscura_pgdata:

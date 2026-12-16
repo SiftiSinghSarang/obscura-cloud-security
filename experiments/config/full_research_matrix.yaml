@@ -1,0 +1,37 @@
+experiment_id: "obscura-full-research-30seed-v1"
+name: "Full 30-Seed Prioritization Evaluation Matrix"
+mode: "full"
+seed_start: 1000
+num_seeds: 30
+scenarios:
+  - startup
+  - ecommerce
+  - financial
+  - enterprise
+dataset_sizes:
+  - 100
+  - 300
+  - 500
+  - 1000
+budget_mode: "fixed_cad"
+budgets:
+  - 1000
+  - 2500
+  - 5000
+  - 10000
+  - 25000
+normalized_budgets_pct:
+  - 10
+  - 25
+  - 50
+  - 75
+algorithms:
+  - severity_first
+  - context_aware
+  - risk_per_effort
+  - knapsack_01
+  - random_baseline
+hourly_rate_cad: 145.0
+aggregation_method: "dominant_bounded_residual"
+missing_data_strategy: "conservative_midpoint"
+output_dir: "experiments/results/full_30seed"
