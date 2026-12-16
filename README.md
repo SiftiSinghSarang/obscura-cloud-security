@@ -7,6 +7,14 @@
 **Tagline:** *Visibility into the unseen.*  
 **Project Owner:** Sifti Sarang
 
+<p align="left">
+  <a href="https://obscura-cloud-security.onrender.com" target="_blank" rel="noopener noreferrer">
+    <img src="https://img.shields.io/badge/LIVE_DEMO-Launch_OBSCURA-501B3D?style=for-the-badge&logo=render&logoColor=FCF5EF" alt="Launch OBSCURA Live Demo" />
+  </a>
+</p>
+
+**Live Public Demo:** https://obscura-cloud-security.onrender.com *(No installation or account required — read-only synthetic demo mode. Note: because the demo runs on Render's free hosting tier, the first load after 15 minutes of inactivity may require a brief ~30–50 second startup period while the container wakes up.)*
+
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-501B3D?style=flat-square)
 ![React 18 + TypeScript](https://img.shields.io/badge/React_18-TypeScript-7B2465?style=flat-square)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-3D0C2E?style=flat-square)

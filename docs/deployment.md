@@ -1,5 +1,9 @@
 # OBSCURA Deployment & Single-Service Render Guide
 
+**Live Public Demo:** https://obscura-cloud-security.onrender.com  
+**Health Check Endpoint:** https://obscura-cloud-security.onrender.com/api/v1/health  
+*(Hosted on Render's free tier in read-only Public Demo Mode; initial requests after 15 minutes of inactivity may take ~30–50 seconds while the container wakes up.)*
+
 OBSCURA supports three deployment modes:
 1. **Recommended Free Public Live Demo — Single-Service Render Web Service (Docker):** One publicly accessible HTTPS URL where FastAPI serves **both** the compiled React frontend (`/app/static`) and the `/api/v1/*` REST API — zero Vercel/second host required and zero credit card required.
 2. **Local Docker Compose (PostgreSQL 16):** Multi-container local setup (`backend/Dockerfile` + `frontend/Dockerfile` + `postgres:16-alpine`) on dedicated ports (`5174` / `8001` / `5433`).
@@ -50,7 +54,7 @@ Using the root multi-stage [`Dockerfile`](../Dockerfile) and [`render.yaml`](../
 3. Connect and select your repository: `SiftiSinghSarang/obscura-cloud-security`.
 4. Render automatically reads [`render.yaml`](../render.yaml) and pre-configures the single `obscura-cloud-security` Docker Web Service on the **Free** plan with all required environment variables (no manual secret entry needed).
 5. Click **Apply** and wait ~4–6 minutes for the multi-stage Docker image (React build + FastAPI runtime) to finish and pass `/api/v1/health`.
-6. Open your single live Render URL (e.g., `https://obscura-cloud-security.onrender.com`) in an incognito browser window and verify:
+6. Open the live Render URL — **https://obscura-cloud-security.onrender.com** — in an incognito browser window and verify:
    - Overview dashboard loads (`540` Enterprise synthetic resources).
    - Direct browser refreshes on `/inventory`, `/infrastructure-map`, `/risk-simulator`, `/research-lab`, `/privacy`, and `/reports` all load cleanly (`HTTP 200`).
    - Interactive simulations and PDF/CSV downloads work with zero login required.
