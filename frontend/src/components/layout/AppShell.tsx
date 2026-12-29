@@ -59,6 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
 
+  const [resilienceOpen, setResilienceOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -95,9 +96,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     () => NAV_ITEMS.filter((item) => PRIMARY_NAV_PATHS.has(item.path)),
     [],
   );
-  const overflowItems = useMemo(
-    () => NAV_ITEMS.filter((item) => !PRIMARY_NAV_PATHS.has(item.path)),
+  const resilienceItems = useMemo(
+    () => NAV_ITEMS.filter((item) => item.group === "Resilience & Recovery"),
     [],
+  );
+  const overflowItems = useMemo(
+    () =>
+      NAV_ITEMS.filter(
+        (item) => !PRIMARY_NAV_PATHS.has(item.path) && item.group !== "Resilience & Recovery",
+      ),
+    [],
+  );
+  const isResilienceActive = useMemo(
+    () => resilienceItems.some((item) => item.path === location.pathname),
+    [resilienceItems, location.pathname],
   );
   const isOverflowActive = useMemo(
     () => overflowItems.some((item) => item.path === location.pathname),
@@ -114,6 +126,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         event.preventDefault();
         setSearchOpen((prev) => !prev);
       } else if (event.key === "Escape") {
+        setResilienceOpen(false);
         setMoreOpen(false);
         setSearchOpen(false);
         setNotificationsOpen(false);
@@ -123,6 +136,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
     const onClickOutside = (event: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(event.target as Node)) {
+        setResilienceOpen(false);
         setMoreOpen(false);
         setNotificationsOpen(false);
         setProfileOpen(false);
@@ -188,7 +202,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 end={item.path === "/"}
                 className={({ isActive }) =>
                   cn(
-                    "relative inline-flex h-full items-center px-3.5 text-[13.5px] font-medium transition-colors",
+                    "relative inline-flex h-full items-center whitespace-nowrap px-2.5 text-[13px] font-medium transition-colors",
                     isActive
                       ? "text-brand-burgundy font-semibold"
                       : "text-text-secondary hover:text-text-primary",
@@ -209,19 +223,113 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </NavLink>
             ))}
 
+            {/* Resilience & Recovery Dropdown (v2.0) */}
+            <div className="relative h-full flex items-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setResilienceOpen((prev) => !prev);
+                  setMoreOpen(false);
+                  setNotificationsOpen(false);
+                  setProfileOpen(false);
+                }}
+                aria-expanded={resilienceOpen}
+                aria-haspopup="menu"
+                className={cn(
+                  "relative inline-flex h-full items-center gap-1 px-2.5 text-[13px] font-medium transition-colors whitespace-nowrap",
+                  isResilienceActive || resilienceOpen
+                    ? "text-brand-burgundy font-semibold"
+                    : "text-text-secondary hover:text-text-primary",
+                )}
+              >
+                <span>Resilience &amp; Recovery</span>
+                <ChevronDown
+                  className={cn(
+                    "h-3.5 w-3.5 transition-transform duration-150",
+                    resilienceOpen && "rotate-180",
+                  )}
+                />
+                {isResilienceActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full bg-brand-burgundy"
+                  />
+                )}
+              </button>
+
+              <AnimatePresence>
+                {resilienceOpen && (
+                  <motion.div
+                    initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={prefersReducedMotion ? undefined : { opacity: 0, y: 4 }}
+                    transition={{ duration: 0.14 }}
+                    role="menu"
+                    className="absolute left-0 top-[64px] w-[540px] rounded-2xl border border-border-subtle bg-bg-card p-3 shadow-editorial-hover"
+                  >
+                    <div className="mb-2 flex items-center justify-between px-2.5 pt-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+                        Cloud Resilience &amp; Disaster Recovery · v2.0
+                      </span>
+                      <Badge variant="accent">4 Active · 2 Phase 2</Badge>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      {resilienceItems.map((item) => {
+                        const Icon = item.icon;
+                        const active = location.pathname === item.path;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              navigate(item.path);
+                              setResilienceOpen(false);
+                            }}
+                            className={cn(
+                              "flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors",
+                              active
+                                ? "bg-brand-blush/65 text-brand-burgundy"
+                                : "hover:bg-bg-elevated text-text-primary",
+                            )}
+                          >
+                            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-brand-burgundy" />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <p className="text-xs font-semibold truncate">{item.label}</p>
+                                {item.phase2Preview && (
+                                  <span className="rounded bg-bg-elevated px-1.5 py-0.5 font-mono text-[9px] text-text-muted">
+                                    Phase 2
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 line-clamp-1 text-[11px] text-text-secondary">
+                                {item.description}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
             {/* More Dropdown for Remaining 9 Modules */}
             <div className="relative h-full flex items-center">
               <button
                 type="button"
                 onClick={() => {
                   setMoreOpen((prev) => !prev);
+                  setResilienceOpen(false);
                   setNotificationsOpen(false);
                   setProfileOpen(false);
                 }}
                 aria-expanded={moreOpen}
                 aria-haspopup="menu"
                 className={cn(
-                  "relative inline-flex h-full items-center gap-1.5 px-3.5 text-[13.5px] font-medium transition-colors",
+                  "relative inline-flex h-full items-center gap-1 whitespace-nowrap px-2.5 text-[13px] font-medium transition-colors",
                   isOverflowActive || moreOpen
                     ? "text-brand-burgundy font-semibold"
                     : "text-text-secondary hover:text-text-primary",
@@ -298,14 +406,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Right: Scenario Switcher, Search, Notifications, and SS Profile */}
           <div className="flex items-center gap-2">
             {/* Organization Scenario Switcher (works smoothly for all visitors) */}
-            <div className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-bg-card px-3 py-1.5">
+            <div className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-bg-card px-3">
               <Building2 className="h-3.5 w-3.5 text-brand-burgundy shrink-0" />
               <select
                 aria-label="Switch organization scenario"
                 value={selectedScenarioSlug}
                 disabled={isSwitchingScenario || scenarios.length === 0}
                 onChange={(e) => void selectScenario(e.target.value)}
-                className="max-w-[165px] bg-transparent text-xs font-semibold text-text-primary focus:outline-none"
+                className="h-full max-w-[140px] truncate bg-transparent text-xs font-semibold text-text-primary focus:outline-none"
               >
                 {scenarios.map((scenario) => (
                   <option key={scenario.slug} value={scenario.slug}>

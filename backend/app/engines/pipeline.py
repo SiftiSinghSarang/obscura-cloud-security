@@ -8,6 +8,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
+    BackupJob,
+    BusinessService,
     CloudResource,
     Finding,
     IAMIdentity,
@@ -15,7 +17,10 @@ from app.db.models import (
     PolicyEvaluation,
     PostureHistory,
     PrivacyAsset,
+    ResilienceModelConfig,
+    ResilienceOutageEvent,
     ResourceRelationship,
+    ResourceResilienceProfile,
     RiskModelConfig,
     Scenario,
 )
@@ -24,6 +29,7 @@ from app.engines.policy_engine import (
     evaluate_policy,
     load_policies,
 )
+from app.engines.resilience_engine import generate_resilience_data_for_resources
 from app.engines.risk_engine import (
     RiskModelSettings,
     aggregate_resource_risk,
@@ -169,10 +175,15 @@ def ensure_scenario_seeded(
     )
 
     if not force_reseed and existing_res_count >= scenario.target_resource_count:
+        ensure_resilience_seeded(db, scenario, force_reseed=False)
         return
 
     # Clear existing scenario data cleanly before deterministic rebuild
     for model_cls in (
+        ResilienceOutageEvent,
+        BusinessService,
+        BackupJob,
+        ResourceResilienceProfile,
         Finding,
         PolicyEvaluation,
         PostureHistory,
@@ -313,6 +324,203 @@ def ensure_scenario_seeded(
 
     scenario.is_seeded = True
     db.flush()
+    ensure_resilience_seeded(db, scenario, force_reseed=True)
+
+
+def ensure_resilience_seeded(
+    db: Session,
+    scenario: Scenario,
+    *,
+    force_reseed: bool = False,
+) -> None:
+    """
+    Idempotently seed deterministic Cloud Resilience & DR tables for a scenario
+    without modifying existing security resources, evaluations, or findings.
+    """
+    if (
+        db.scalar(select(ResilienceModelConfig).where(ResilienceModelConfig.is_active.is_(True)))
+        is None
+    ):
+        db.add(
+            ResilienceModelConfig(
+                name="OBSCURA Experimental Resilience Model",
+                w_backup_coverage=0.20,
+                w_rto_compliance=0.20,
+                w_rpo_compliance=0.20,
+                w_redundancy=0.15,
+                w_restoration_testing=0.15,
+                w_dependency_resilience=0.10,
+                is_active=True,
+                updated_by="system",
+            )
+        )
+        db.flush()
+
+    existing_profiles = int(
+        db.scalar(
+            select(func.count(ResourceResilienceProfile.id)).where(
+                ResourceResilienceProfile.scenario_id == scenario.id
+            )
+        )
+        or 0
+    )
+    if not force_reseed and existing_profiles > 0:
+        return
+
+    for model_cls in (
+        ResilienceOutageEvent,
+        BusinessService,
+        BackupJob,
+        ResourceResilienceProfile,
+    ):
+        db.execute(delete(model_cls).where(model_cls.scenario_id == scenario.id))
+    db.flush()
+
+    resources = list(
+        db.scalars(
+            select(CloudResource)
+            .where(CloudResource.scenario_id == scenario.id)
+            .order_by(CloudResource.resource_uid.asc())
+        ).all()
+    )
+    if not resources:
+        return
+
+    res_dicts = [
+        {
+            "id": r.id,
+            "resource_uid": r.resource_uid,
+            "name": r.name,
+            "provider": r.provider,
+            "resource_type": r.resource_type,
+            "region": r.region,
+            "environment": r.environment,
+            "owner": r.owner,
+            "business_criticality": r.business_criticality,
+            "data_sensitivity": r.data_sensitivity,
+            "encryption_at_rest": r.encryption_at_rest,
+            "backup_enabled": r.backup_enabled,
+            "retention_days": r.retention_days,
+        }
+        for r in resources
+    ]
+
+    generated = generate_resilience_data_for_resources(
+        scenario_slug=scenario.slug,
+        seed=scenario.seed,
+        resources=res_dicts,
+    )
+
+    db.add_all(
+        [
+            ResourceResilienceProfile(
+                scenario_id=scenario.id,
+                resource_id=p["resource_id"],
+                lifecycle_state=p["lifecycle_state"],
+                provisioning_status=p["provisioning_status"],
+                department=p["department"],
+                tier_size=p["tier_size"],
+                cpu_utilization_pct=p["cpu_utilization_pct"],
+                memory_utilization_pct=p["memory_utilization_pct"],
+                storage_utilization_pct=p["storage_utilization_pct"],
+                network_utilization_pct=p["network_utilization_pct"],
+                allocated_capacity_units=p["allocated_capacity_units"],
+                consumed_capacity_units=p["consumed_capacity_units"],
+                storage_capacity_gb=p["storage_capacity_gb"],
+                storage_used_gb=p["storage_used_gb"],
+                is_underutilized=p["is_underutilized"],
+                monthly_cost_usd=p["monthly_cost_usd"],
+                availability_model=p["availability_model"],
+                primary_zone=p["primary_zone"],
+                secondary_zone=p["secondary_zone"],
+                replica_count=p["replica_count"],
+                load_balanced=p["load_balanced"],
+                multi_zone=p["multi_zone"],
+                multi_region=p["multi_region"],
+                measured_availability_pct=p["measured_availability_pct"],
+                is_single_point_of_failure=p["is_single_point_of_failure"],
+                spof_reason=p["spof_reason"],
+                backup_location=p["backup_location"],
+            )
+            for p in generated["profiles"]
+        ]
+    )
+
+    db.add_all(
+        [
+            BackupJob(
+                scenario_id=scenario.id,
+                resource_id=b["resource_id"],
+                backup_uid=b["backup_uid"],
+                backup_type=b["backup_type"],
+                chain_root_uid=b["chain_root_uid"],
+                parent_backup_uid=b["parent_backup_uid"],
+                frequency=b["frequency"],
+                last_backup_at=b["last_backup_at"],
+                next_scheduled_at=b["next_scheduled_at"],
+                size_gb=b["size_gb"],
+                storage_location=b["storage_location"],
+                storage_media_type=b["storage_media_type"],
+                is_offsite=b["is_offsite"],
+                copy_count=b["copy_count"],
+                retention_days=b["retention_days"],
+                encrypted=b["encrypted"],
+                immutable=b["immutable"],
+                job_status=b["job_status"],
+                integrity_status=b["integrity_status"],
+                restoration_test_status=b["restoration_test_status"],
+                last_restoration_test_at=b["last_restoration_test_at"],
+                estimated_restore_minutes=b["estimated_restore_minutes"],
+                rpo_gap_minutes=b["rpo_gap_minutes"],
+            )
+            for b in generated["backup_jobs"]
+        ]
+    )
+
+    db.add_all(
+        [
+            BusinessService(
+                scenario_id=scenario.id,
+                service_uid=s["service_uid"],
+                name=s["name"],
+                description=s["description"],
+                department=s["department"],
+                business_criticality=s["business_criticality"],
+                recovery_priority=s["recovery_priority"],
+                target_rto_minutes=s["target_rto_minutes"],
+                target_rpo_minutes=s["target_rpo_minutes"],
+                mtpd_minutes=s["mtpd_minutes"],
+                simulated_recovery_minutes=s["simulated_recovery_minutes"],
+                simulated_data_loss_minutes=s["simulated_data_loss_minutes"],
+                mttr_minutes=s["mttr_minutes"],
+                mtbf_hours=s["mtbf_hours"],
+                latest_recoverable_backup_uid=s["latest_recoverable_backup_uid"],
+                linked_resource_uids_json=s["linked_resource_uids_json"],
+                dependency_service_uids_json=s["dependency_service_uids_json"],
+            )
+            for s in generated["business_services"]
+        ]
+    )
+
+    db.add_all(
+        [
+            ResilienceOutageEvent(
+                scenario_id=scenario.id,
+                event_uid=o["event_uid"],
+                occurred_at=o["occurred_at"],
+                provider=o["provider"],
+                region=o["region"],
+                service_name=o["service_name"],
+                cause_category=o["cause_category"],
+                duration_minutes=o["duration_minutes"],
+                recovered_via_failover=o["recovered_via_failover"],
+                availability_impact_pct=o["availability_impact_pct"],
+                summary=o["summary"],
+            )
+            for o in generated["outage_events"]
+        ]
+    )
+    db.flush()
 
 
 def evaluate_and_score_scenario(
@@ -436,9 +644,7 @@ def evaluate_and_score_scenario(
             status_str = "resolved" if is_resolved else "open"
             assignee = None
             resolved_at = (
-                datetime.now(UTC) - timedelta(days=rng.randint(1, 21))
-                if is_resolved
-                else None
+                datetime.now(UTC) - timedelta(days=rng.randint(1, 21)) if is_resolved else None
             )
         else:
             prev = prior_statuses.get((res.id, pol_orm.id))

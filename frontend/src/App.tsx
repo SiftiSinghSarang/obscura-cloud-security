@@ -47,6 +47,31 @@ const ResearchLabPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
+const ResourceManagementPage = lazy(() =>
+  import("@/pages/ResourceManagementPage").then((m) => ({
+    default: m.ResourceManagementPage,
+  })),
+);
+const ResilienceOverviewPage = lazy(() =>
+  import("@/pages/ResilienceOverviewPage").then((m) => ({
+    default: m.ResilienceOverviewPage,
+  })),
+);
+const BackupManagementPage = lazy(() =>
+  import("@/pages/BackupManagementPage").then((m) => ({
+    default: m.BackupManagementPage,
+  })),
+);
+const RecoveryPlanningPage = lazy(() =>
+  import("@/pages/RecoveryPlanningPage").then((m) => ({
+    default: m.RecoveryPlanningPage,
+  })),
+);
+const ResiliencePhase2PreviewPage = lazy(() =>
+  import("@/pages/ResiliencePhase2PreviewPage").then((m) => ({
+    default: m.ResiliencePhase2PreviewPage,
+  })),
+);
 
 const defaultQueryClient = new QueryClient({
   defaultOptions: {
@@ -91,6 +116,18 @@ export function AppRoutes() {
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/research-lab" element={<ResearchLabPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/resilience/resources" element={<ResourceManagementPage />} />
+          <Route path="/resilience/overview" element={<ResilienceOverviewPage />} />
+          <Route path="/resilience/backups" element={<BackupManagementPage />} />
+          <Route path="/resilience/recovery-planning" element={<RecoveryPlanningPage />} />
+          <Route
+            path="/resilience/dr-simulator"
+            element={<ResiliencePhase2PreviewPage module="dr-simulator" />}
+          />
+          <Route
+            path="/resilience/business-impact"
+            element={<ResiliencePhase2PreviewPage module="business-impact" />}
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

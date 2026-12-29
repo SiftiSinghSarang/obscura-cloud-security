@@ -5,7 +5,13 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.security import hash_password
-from app.db.models import AuditLog, RiskModelConfig, Scenario, User
+from app.db.models import (
+    AuditLog,
+    ResilienceModelConfig,
+    RiskModelConfig,
+    Scenario,
+    User,
+)
 
 DEFAULT_SCENARIOS: list[dict[str, object]] = [
     {
@@ -93,6 +99,25 @@ def bootstrap_initial_data(db: Session, settings: Settings) -> None:
                 missing_data_strategy="conservative_midpoint",
                 aggregation_method="dominant_bounded_residual",
                 residual_alpha=0.15,
+                is_active=True,
+                updated_by="system",
+            )
+        )
+
+    # 1b. Default experimental resilience scoring weights (strictly separate from security risk)
+    existing_resilience_model = db.scalar(
+        select(ResilienceModelConfig).where(ResilienceModelConfig.is_active.is_(True))
+    )
+    if existing_resilience_model is None:
+        db.add(
+            ResilienceModelConfig(
+                name="OBSCURA Experimental Resilience Model",
+                w_backup_coverage=0.20,
+                w_rto_compliance=0.20,
+                w_rpo_compliance=0.20,
+                w_redundancy=0.15,
+                w_restoration_testing=0.15,
+                w_dependency_resilience=0.10,
                 is_active=True,
                 updated_by="system",
             )

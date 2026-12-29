@@ -2,10 +2,16 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   BarChart3,
+  Briefcase,
   CheckSquare,
   ClipboardCheck,
+  Clock,
+  Cpu,
+  DatabaseBackup,
   FileBarChart2,
+  Flame,
   FlaskConical,
+  HeartPulse,
   KeyRound,
   LayoutDashboard,
   LockKeyhole,
@@ -20,11 +26,17 @@ export interface NavItem {
   id: string;
   label: string;
   path: string;
-  group: "Posture" | "Governance & Risk" | "Operations" | "Research & Platform";
+  group:
+    | "Posture"
+    | "Resilience & Recovery"
+    | "Governance & Risk"
+    | "Operations"
+    | "Research & Platform";
   icon: LucideIcon;
   description: string;
   phase: number;
   activeInPhase1?: boolean;
+  phase2Preview?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -157,10 +169,73 @@ export const NAV_ITEMS: NavItem[] = [
     phase: 1,
     activeInPhase1: true,
   },
+  {
+    id: "resilience-resources",
+    label: "Resource Management",
+    path: "/resilience/resources",
+    group: "Resilience & Recovery",
+    icon: Cpu,
+    description:
+      "Lifecycle, CPU/memory/storage/network utilization, idle capacity, departmental spend, and reversible scaling simulations.",
+    phase: 9,
+  },
+  {
+    id: "resilience-overview",
+    label: "Resilience Overview",
+    path: "/resilience/overview",
+    group: "Resilience & Recovery",
+    icon: HeartPulse,
+    description:
+      "Experimental 6-factor Resilience Readiness Score, synthetic availability, SPOFs, outage timeline, and SLA calculator.",
+    phase: 9,
+  },
+  {
+    id: "resilience-backups",
+    label: "Backup Management",
+    path: "/resilience/backups",
+    group: "Resilience & Recovery",
+    icon: DatabaseBackup,
+    description:
+      "3-2-1 backup strategy, immutability, backup chain dependency modeling, and verified restoration drills.",
+    phase: 9,
+  },
+  {
+    id: "resilience-recovery",
+    label: "Recovery Planning",
+    path: "/resilience/recovery-planning",
+    group: "Resilience & Recovery",
+    icon: Clock,
+    description:
+      "Business service RTO, RPO, MTTR, MTBF, and MTPD planning, Unknown evidence handling, and HA redundancy models.",
+    phase: 9,
+  },
+  {
+    id: "resilience-dr-simulator",
+    label: "Disaster Recovery Simulator",
+    path: "/resilience/dr-simulator",
+    group: "Resilience & Recovery",
+    icon: Flame,
+    description:
+      "Scheduled for v2.0 Phase 2 — simulated regional failover, cascading outage drills, and ransomware recovery exercises.",
+    phase: 10,
+    phase2Preview: true,
+  },
+  {
+    id: "resilience-bia",
+    label: "Business Impact Analysis",
+    path: "/resilience/business-impact",
+    group: "Resilience & Recovery",
+    icon: Briefcase,
+    description:
+      "Scheduled for v2.0 Phase 2 — downtime cost curves, critical process prioritization, and continuity governance.",
+    phase: 10,
+    phase2Preview: true,
+  },
 ];
 
 export const NAV_GROUPS: Array<NavItem["group"]> = [
   "Posture",
+  "Resilience & Recovery",
   "Governance & Risk",
   "Operations",
   "Research & Platform",

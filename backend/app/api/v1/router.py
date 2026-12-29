@@ -18,6 +18,7 @@ from app.api.v1 import (
     remediation,
     reports,
     research,
+    resilience,
     scenarios,
     search,
     settings,
@@ -38,6 +39,7 @@ api_router.include_router(analytics.router)
 api_router.include_router(remediation.router)
 api_router.include_router(reports.router)
 api_router.include_router(research.router)
+api_router.include_router(resilience.router)
 api_router.include_router(findings.router)
 api_router.include_router(policies.router)
 api_router.include_router(search.router)

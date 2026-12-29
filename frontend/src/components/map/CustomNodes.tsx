@@ -1,6 +1,7 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import {
   Activity,
+  AlertTriangle,
   AppWindow,
   Bot,
   Database,
@@ -113,6 +114,9 @@ export function GroupClusterNode({ data }: NodeProps) {
     highest_risk_tier: string;
     expanded: boolean;
     dimmed?: boolean;
+    spof_count?: number;
+    redundant_count?: number;
+    showResilience?: boolean;
     onToggleExpand?: (groupKey: string) => void;
   };
 
@@ -161,6 +165,14 @@ export function GroupClusterNode({ data }: NodeProps) {
           {d.open_findings} open · {d.avg_posture_score.toFixed(0)}pt
         </span>
       </div>
+      {d.showResilience && (
+        <div className="mt-1.5 flex items-center justify-between border-t border-border-subtle/70 pt-1.5 font-mono text-[9.5px]">
+          <span className="text-[#216944]">{d.redundant_count ?? 0} HA</span>
+          <span className={d.spof_count ? "font-semibold text-[#9F1D35]" : "text-text-muted"}>
+            {d.spof_count ?? 0} SPOF
+          </span>
+        </div>
+      )}
       <Handle
         type="source"
         position={Position.Bottom}
@@ -181,6 +193,13 @@ export function ResourceLeafNode({ data }: NodeProps) {
     risk_score: number;
     risk_tier: string;
     open_findings_count: number;
+    availability_model?: string | null;
+    primary_zone?: string | null;
+    secondary_zone?: string | null;
+    replica_count?: number;
+    is_single_point_of_failure?: boolean;
+    backup_location?: string | null;
+    showResilience?: boolean;
     selected?: boolean;
     dimmed?: boolean;
   };
@@ -222,6 +241,28 @@ export function ResourceLeafNode({ data }: NodeProps) {
           <span>risk</span>
         </span>
       </div>
+      {d.showResilience && (
+        <div className="mt-1.5 space-y-0.5 border-t border-border-subtle/70 pt-1.5 font-mono text-[9px]">
+          <div className="flex items-center justify-between">
+            <span className="truncate text-brand-purple">
+              {(d.availability_model ?? "single").replace(/_/g, " ")} ({d.replica_count ?? 1}x)
+            </span>
+            {d.is_single_point_of_failure && (
+              <span className="inline-flex items-center gap-0.5 rounded bg-[#FBE3E6] px-1 py-0.5 font-semibold text-[#9F1D35]">
+                <AlertTriangle className="h-2.5 w-2.5" />
+                SPOF
+              </span>
+            )}
+          </div>
+          <p className="truncate text-text-muted">
+            AZ: {d.primary_zone ?? "n/a"}
+            {d.secondary_zone ? ` ↔ ${d.secondary_zone}` : ""}
+          </p>
+          {d.backup_location && (
+            <p className="truncate text-[#216944]">Bkp: {d.backup_location}</p>
+          )}
+        </div>
+      )}
       <Handle
         type="source"
         position={Position.Bottom}

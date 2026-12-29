@@ -444,6 +444,8 @@ export interface GroupClusterNodeData {
   highest_risk_tier: "critical" | "high" | "medium" | "low";
   expanded: boolean;
   sample_uids: string[];
+  spof_count?: number;
+  redundant_count?: number;
 }
 
 export interface GraphResourceNodeData {
@@ -464,6 +466,14 @@ export interface GraphResourceNodeData {
   posture_score: number;
   risk_tier: "critical" | "high" | "medium" | "low";
   open_findings_count: number;
+  availability_model?: string | null;
+  primary_zone?: string | null;
+  secondary_zone?: string | null;
+  replica_count?: number;
+  is_single_point_of_failure?: boolean;
+  spof_reason?: string | null;
+  backup_location?: string | null;
+  measured_availability_pct?: number | null;
 }
 
 export interface GraphEdgeData {
@@ -656,6 +666,7 @@ export interface InfrastructureGraphParams {
   search?: string;
   expanded_groups?: string;
   max_per_group?: number;
+  include_resilience?: boolean;
 }
 
 export interface IAMQueryParams {
@@ -1468,6 +1479,412 @@ export interface SensitivityAnalysisResponse {
   }>;
 }
 
+export interface ResilienceFactorScore {
+  key: string;
+  label: string;
+  raw_score: number;
+  weight: number;
+  weighted_contribution: number;
+}
+
+export interface ResilienceReadinessScore {
+  score: number;
+  tier: string;
+  projected_score_after_improvements: number;
+  confidence_level: string;
+  factors: ResilienceFactorScore[];
+  missing_evidence: string[];
+  confidence_limitations: string[];
+  why_this_score: string;
+  recommended_improvements: Array<{
+    factor: string;
+    current_pct: number;
+    target_pct: number;
+    projected_score_gain: number;
+    action: string;
+  }>;
+  formula: string;
+  experimental_disclaimer: string;
+}
+
+export interface SlaReferenceRow {
+  availability_pct: number;
+  nines_label: string;
+  annual_downtime_hours: number;
+  annual_downtime_minutes: number;
+  annual_downtime_seconds: number;
+  monthly_downtime_minutes: number;
+  daily_downtime_seconds: number;
+  human_readable_annual: string;
+}
+
+export interface ResilienceOverviewResponse {
+  scenario_slug: string;
+  scenario_name: string;
+  scenario_seed: number;
+  readiness: ResilienceReadinessScore;
+  kpis: {
+    resilience_score: number;
+    measured_availability_pct: number;
+    backup_coverage_pct: number;
+    recovery_readiness_pct: number;
+    redundancy_coverage_pct: number;
+    single_points_of_failure: number;
+    rto_compliance_pct: number;
+    rpo_compliance_pct: number;
+    failed_backup_jobs: number;
+    critical_resources_without_recovery_plan: number;
+    backup_success_rate_pct: number;
+    verified_restorable_jobs: number;
+  };
+  availability_trend: Array<{
+    date: string;
+    availability_pct: number;
+    outage_count: number;
+    downtime_minutes: number;
+  }>;
+  backup_health: {
+    succeeded: number;
+    failed: number;
+    broken_chains: number;
+    verified_restorable: number;
+    untested_succeeded: number;
+    success_rate_pct: number;
+  };
+  redundancy_distribution: Array<{ model: string; label: string; count: number }>;
+  recovery_readiness_heatmap: Array<{
+    provider: string;
+    criticality: string;
+    resource_count: number;
+    readiness_pct: number;
+    spof_count: number;
+  }>;
+  provider_comparison: Array<{
+    provider: string;
+    label: string;
+    resource_count: number;
+    availability_pct: number;
+    redundancy_pct: number;
+    backup_success_pct: number;
+    spof_count: number;
+  }>;
+  outage_timeline: Array<{
+    event_uid: string;
+    occurred_at: string;
+    provider: string;
+    region: string;
+    service_name: string;
+    cause_category: string;
+    duration_minutes: number;
+    recovered_via_failover: boolean;
+    availability_impact_pct: number;
+    summary: string;
+  }>;
+  sla_reference_table: SlaReferenceRow[];
+  simulated_disclaimer: string;
+}
+
+export interface AvailabilityCalculatorResponse {
+  topology: "series" | "parallel";
+  component_availabilities_pct: number[];
+  shared_failure_beta: number;
+  ideal_independent: SlaReferenceRow;
+  with_shared_failure_domain: SlaReferenceRow;
+  formula: string;
+  assumptions: string[];
+  standard_sla_table: SlaReferenceRow[];
+}
+
+export interface ResilienceResourceItem {
+  id: number;
+  resource_id: number;
+  resource_uid: string;
+  name: string;
+  provider: "aws" | "azure" | "gcp";
+  resource_type: string;
+  region: string;
+  environment: "prod" | "test" | "dev";
+  owner: string;
+  business_criticality: string;
+  data_sensitivity: string;
+  backup_enabled: boolean | null;
+  lifecycle_state: string;
+  provisioning_status: string;
+  department: string;
+  tier_size: string;
+  cpu_utilization_pct: number;
+  memory_utilization_pct: number;
+  storage_utilization_pct: number;
+  network_utilization_pct: number;
+  allocated_capacity_units: number;
+  consumed_capacity_units: number;
+  storage_capacity_gb: number;
+  storage_used_gb: number;
+  is_underutilized: boolean;
+  monthly_cost_usd: number;
+  availability_model: string;
+  primary_zone: string;
+  secondary_zone: string | null;
+  replica_count: number;
+  load_balanced: boolean;
+  multi_zone: boolean;
+  multi_region: boolean;
+  measured_availability_pct: number;
+  is_single_point_of_failure: boolean;
+  spof_reason: string | null;
+  backup_location: string | null;
+  dependency_count: number;
+}
+
+export interface ResilienceResourcesResponse {
+  scenario_slug: string;
+  scenario_name: string;
+  summary: {
+    total_resources: number;
+    active_resources: number;
+    idle_or_underutilized: number;
+    single_points_of_failure: number;
+    avg_cpu_pct: number;
+    avg_memory_pct: number;
+    avg_storage_pct: number;
+    avg_network_pct: number;
+    total_allocated_units: number;
+    total_consumed_units: number;
+    capacity_utilization_pct: number;
+    avg_availability_pct: number;
+    total_monthly_cost_usd: number;
+    potential_idle_savings_usd: number;
+    resilience_score: number;
+  };
+  charts: {
+    utilization_trends: Array<{
+      period: string;
+      cpu_pct: number;
+      memory_pct: number;
+      storage_pct: number;
+      network_pct: number;
+    }>;
+    by_provider: Array<{
+      provider: string;
+      label: string;
+      count: number;
+      monthly_cost_usd: number;
+      allocated_units: number;
+      consumed_units: number;
+      underutilized_count: number;
+    }>;
+    by_criticality: Array<{
+      criticality: string;
+      count: number;
+      monthly_cost_usd: number;
+      allocated_units: number;
+      consumed_units: number;
+    }>;
+    by_department: Array<{
+      department: string;
+      count: number;
+      monthly_cost_usd: number;
+      underutilized_count: number;
+      avg_cpu_pct: number;
+    }>;
+  };
+  departments: string[];
+  total_filtered: number;
+  items: ResilienceResourceItem[];
+}
+
+export interface ResourceSimulationResponse {
+  action: string;
+  target_resource_uid: string | null;
+  affected_resources_count: number;
+  sample_affected_uids: string[];
+  current: {
+    avg_cpu_pct: number;
+    avg_memory_pct: number;
+    avg_storage_pct: number;
+    total_monthly_cost_usd: number;
+    underutilized_count: number;
+    spof_count: number;
+    avg_availability_pct: number;
+    resilience_score: number;
+  };
+  projected: {
+    avg_cpu_pct: number;
+    avg_memory_pct: number;
+    avg_storage_pct: number;
+    total_monthly_cost_usd: number;
+    underutilized_count: number;
+    spof_count: number;
+    avg_availability_pct: number;
+    resilience_score: number;
+  };
+  deltas: {
+    monthly_cost_usd: number;
+    avg_cpu_pct: number;
+    avg_storage_pct: number;
+    spof_count: number;
+    underutilized_count: number;
+    resilience_score: number;
+  };
+  reversible_notice: string;
+}
+
+export interface BackupJobItem {
+  id: number;
+  resource_id: number;
+  resource_uid: string;
+  resource_name: string;
+  provider: "aws" | "azure" | "gcp";
+  environment: string;
+  business_criticality: string;
+  backup_uid: string;
+  backup_type: "full" | "incremental" | "differential" | "snapshot" | "immutable";
+  chain_root_uid: string | null;
+  parent_backup_uid: string | null;
+  frequency: string;
+  last_backup_at: string | null;
+  next_scheduled_at: string | null;
+  size_gb: number;
+  storage_location: string;
+  storage_media_type: string;
+  is_offsite: boolean;
+  copy_count: number;
+  retention_days: number;
+  encrypted: boolean;
+  immutable: boolean;
+  job_status: string;
+  integrity_status: string;
+  restoration_test_status: string;
+  last_restoration_test_at: string | null;
+  estimated_restore_minutes: number;
+  rpo_gap_minutes: number;
+  chain_valid: boolean;
+  chain_depth: number;
+  chain_lineage: string[];
+  chain_break_reason: string | null;
+  verified_restorable: boolean;
+}
+
+export interface ResilienceBackupsResponse {
+  scenario_slug: string;
+  scenario_name: string;
+  summary: {
+    eligible_resources: number;
+    protected_resources: number;
+    backup_coverage_pct: number;
+    total_backup_jobs: number;
+    succeeded_jobs: number;
+    failed_jobs: number;
+    broken_chains: number;
+    backup_success_rate_pct: number;
+    verified_restorable_jobs: number;
+    untested_succeeded_jobs: number;
+    unknown_restoration_tests: number;
+    strategy_321: {
+      three_copies_pct: number;
+      two_media_types_pct: number;
+      one_offsite_copy_pct: number;
+      full_321_compliant_count: number;
+      full_321_compliant_pct: number;
+    };
+    separate_controls: {
+      immutability_coverage_pct: number;
+      restoration_testing_coverage_pct: number;
+      distinction_note: string;
+    };
+  };
+  type_distribution: Array<{ backup_type: string; label: string; count: number }>;
+  total_filtered: number;
+  items: BackupJobItem[];
+}
+
+export interface BackupSimulationResponse {
+  action: string;
+  steps_executed: string[];
+  current: {
+    backup_success_rate_pct: number;
+    broken_chains: number;
+    verified_restorable_jobs: number;
+    full_321_compliant_pct: number;
+    restoration_testing_coverage_pct: number;
+    resilience_score: number;
+  };
+  projected: {
+    backup_success_rate_pct: number;
+    broken_chains: number;
+    verified_restorable_jobs: number;
+    full_321_compliant_pct: number;
+    restoration_testing_coverage_pct: number;
+    resilience_score: number;
+  };
+  deltas: {
+    broken_chains: number;
+    verified_restorable_jobs: number;
+    full_321_compliant_pct: number;
+    restoration_testing_coverage_pct: number;
+    resilience_score: number;
+  };
+  reversible_notice: string;
+}
+
+export interface BusinessServiceRecoveryItem {
+  id: number;
+  service_uid: string;
+  name: string;
+  description: string;
+  department: string;
+  business_criticality: string;
+  recovery_priority: number;
+  target_rto_minutes: number;
+  target_rpo_minutes: number;
+  mtpd_minutes: number;
+  simulated_recovery_minutes: number | null;
+  simulated_data_loss_minutes: number | null;
+  mttr_minutes: number;
+  mtbf_hours: number;
+  latest_recoverable_backup_uid: string | null;
+  linked_resource_uids_json: string[];
+  dependency_service_uids_json: string[];
+  rto_status: "compliant" | "non_compliant" | "unknown";
+  rpo_status: "compliant" | "non_compliant" | "unknown";
+  overall_status: "compliant" | "non_compliant" | "unknown";
+  mtpd_consistent: boolean;
+  rto_gap_minutes: number | null;
+  rpo_gap_minutes: number | null;
+  steady_state_availability_pct: number;
+  dependency_issues: string[];
+  recommendations: string[];
+}
+
+export interface RecoveryPlansResponse {
+  scenario_slug: string;
+  scenario_name: string;
+  summary: {
+    total_services: number;
+    rto_compliant_count: number;
+    rto_known_count: number;
+    rto_compliance_pct: number;
+    rpo_compliant_count: number;
+    rpo_known_count: number;
+    rpo_compliance_pct: number;
+    unknown_evidence_services: number;
+    dependency_resilient_pct: number;
+    avg_mttr_minutes: number;
+    avg_mtbf_hours: number;
+  };
+  services: BusinessServiceRecoveryItem[];
+  ha_models: Array<{
+    model: string;
+    label: string;
+    count: number;
+    avg_availability_pct: number;
+    spof_count: number;
+    is_redundant: boolean;
+  }>;
+  sla_reference_table: SlaReferenceRow[];
+  resilience_score: number;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -1560,7 +1977,10 @@ export const api = {
     ),
   infrastructureGraph: (params: InfrastructureGraphParams = {}) =>
     request<InfrastructureGraphResponse>(
-      `/infrastructure/graph${toQueryString({ ...params })}`,
+      `/infrastructure/graph${toQueryString({
+        ...params,
+        include_resilience: params.include_resilience ? "true" : undefined,
+      })}`,
     ),
   infrastructureResourceExplorer: (resourceUid: string, scenario?: string) =>
     request<InfrastructureResourceExplorerResponse>(
@@ -1877,4 +2297,131 @@ export const api = {
     runId: number,
     kind: "raw_csv" | "summary_csv" | "config_json" | "report_pdf",
   ) => `${API_BASE}/research/runs/${runId}/export?kind=${kind}`,
+  resilienceOverview: (scenario?: string) =>
+    request<ResilienceOverviewResponse>(`/resilience/overview${toQueryString({ scenario })}`),
+  updateResilienceWeights: (payload: {
+    w_backup_coverage: number;
+    w_rto_compliance: number;
+    w_rpo_compliance: number;
+    w_redundancy: number;
+    w_restoration_testing: number;
+    w_dependency_resilience: number;
+    scenario?: string;
+  }) =>
+    request<{ simulated_only: boolean; readiness: ResilienceReadinessScore }>(
+      "/resilience/score-weights",
+      { method: "PUT", body: JSON.stringify(payload) },
+    ),
+  runAvailabilityCalculator: (payload: {
+    component_availabilities_pct: number[];
+    topology: "series" | "parallel";
+    shared_failure_beta: number;
+  }) =>
+    request<AvailabilityCalculatorResponse>("/resilience/availability-calculator", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  resilienceResources: (params?: {
+    scenario?: string;
+    provider?: string;
+    environment?: string;
+    department?: string;
+    lifecycle?: string;
+    underutilized_only?: boolean;
+    spof_only?: boolean;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }) =>
+    request<ResilienceResourcesResponse>(
+      `/resilience/resources${toQueryString({
+        scenario: params?.scenario,
+        provider: params?.provider,
+        environment: params?.environment,
+        department: params?.department,
+        lifecycle: params?.lifecycle,
+        underutilized_only: params?.underutilized_only ? "true" : undefined,
+        spof_only: params?.spof_only ? "true" : undefined,
+        search: params?.search,
+        limit: params?.limit,
+        offset: params?.offset,
+      })}`,
+    ),
+  simulateResilienceResource: (payload: {
+    scenario?: string;
+    action:
+      | "scale_up"
+      | "scale_down"
+      | "add_redundancy"
+      | "reallocate_capacity"
+      | "archive_unused"
+      | "increase_storage";
+    target_resource_uid?: string;
+    scale_factor?: number;
+  }) =>
+    request<ResourceSimulationResponse>("/resilience/resources/simulate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  resilienceBackups: (params?: {
+    scenario?: string;
+    provider?: string;
+    backup_type?: string;
+    job_status?: string;
+    broken_only?: boolean;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }) =>
+    request<ResilienceBackupsResponse>(
+      `/resilience/backups${toQueryString({
+        scenario: params?.scenario,
+        provider: params?.provider,
+        backup_type: params?.backup_type,
+        job_status: params?.job_status,
+        broken_only: params?.broken_only ? "true" : undefined,
+        search: params?.search,
+        limit: params?.limit,
+        offset: params?.offset,
+      })}`,
+    ),
+  simulateResilienceBackup: (payload: {
+    scenario?: string;
+    action:
+      | "create_backup"
+      | "schedule_backup"
+      | "change_retention"
+      | "test_integrity"
+      | "restore_resource"
+      | "recover_failed_backup";
+    backup_uid?: string;
+    resource_uid?: string;
+    backup_type?: "full" | "incremental" | "differential" | "snapshot" | "immutable";
+    retention_days?: number;
+    frequency?: "hourly" | "every_6h" | "daily" | "weekly";
+  }) =>
+    request<BackupSimulationResponse>("/resilience/backups/simulate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  resilienceRecoveryPlans: (scenario?: string) =>
+    request<RecoveryPlansResponse>(`/resilience/recovery-plans${toQueryString({ scenario })}`),
+  updateRecoveryPlan: (
+    serviceUid: string,
+    payload: {
+      scenario?: string;
+      target_rto_minutes: number;
+      target_rpo_minutes: number;
+      mtpd_minutes: number;
+    },
+  ) =>
+    request<{
+      simulated_only: boolean;
+      service: BusinessServiceRecoveryItem;
+      summary: RecoveryPlansResponse["summary"];
+      resilience_score: number;
+    }>(`/resilience/recovery-plans/${encodeURIComponent(serviceUid)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
 };
