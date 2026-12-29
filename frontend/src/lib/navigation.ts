@@ -11,6 +11,7 @@ import {
   FileBarChart2,
   Flame,
   FlaskConical,
+  Gauge,
   HeartPulse,
   KeyRound,
   LayoutDashboard,
@@ -226,9 +227,18 @@ export const NAV_ITEMS: NavItem[] = [
     group: "Resilience & Recovery",
     icon: Briefcase,
     description:
-      "Scheduled for v2.0 Phase 3 — downtime cost curves, critical process prioritization, and continuity governance.",
+      "4-tier BIA, CAD downtime loss calculator, SLE/ALE/ROSI quantitative risk, BCP builder, and DR optimizer.",
     phase: 11,
-    phase2Preview: true,
+  },
+  {
+    id: "resilience-executive",
+    label: "Executive Resilience",
+    path: "/resilience/executive",
+    group: "Resilience & Recovery",
+    icon: Gauge,
+    description:
+      "Consolidated board dashboard separating Security Posture, Resilience Readiness, Continuity, and Financial ALE.",
+    phase: 11,
   },
 ];
 

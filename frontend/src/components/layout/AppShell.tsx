@@ -271,7 +271,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
                         Cloud Resilience &amp; Disaster Recovery · v2.0
                       </span>
-                      <Badge variant="accent">5 Active · 1 Phase 3</Badge>
+                      <Badge variant="secure">7 Active Modules</Badge>
                     </div>
                     <div className="grid grid-cols-2 gap-1">
                       {resilienceItems.map((item) => {

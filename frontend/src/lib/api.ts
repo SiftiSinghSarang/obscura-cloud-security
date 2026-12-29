@@ -2054,6 +2054,251 @@ export interface DrExerciseResponse {
   virtual_safety_notice: string;
 }
 
+export interface BiaServiceItem {
+  service_uid: string;
+  name: string;
+  description: string;
+  department: string;
+  tier: string;
+  tier_label: string;
+  recovery_priority: number;
+  mtpd_minutes: number;
+  target_rto_minutes: number;
+  target_rpo_minutes: number;
+  overall_recovery_status: string;
+  operational_impact: number;
+  financial_impact: number;
+  reputational_impact: number;
+  customer_impact: number;
+  composite_criticality_score: number;
+  hourly_revenue_exposure_cad: number;
+  affected_customers_per_hour: number;
+  linked_resource_uids: string[];
+  upstream_dependencies: string[];
+  downstream_impacted_services: Array<{
+    service_uid: string;
+    name: string;
+    department: string;
+    hop_distance: number;
+    impact_type: string;
+  }>;
+}
+
+export interface BiaOverviewResponse {
+  scenario_slug: string;
+  scenario_name: string;
+  tiers: Array<{
+    key: string;
+    label: string;
+    short_label: string;
+    target_mtpd_range: string;
+    description: string;
+    service_count: number;
+  }>;
+  services: BiaServiceItem[];
+  heatmap: Array<{
+    service_uid: string;
+    service_name: string;
+    tier_label: string;
+    operational: number;
+    financial: number;
+    reputational: number;
+    customer: number;
+    composite: number;
+  }>;
+  summary: {
+    total_services: number;
+    tier_1_count: number;
+    tier_2_count: number;
+    tier_3_count: number;
+    tier_4_count: number;
+    total_hourly_revenue_exposure_cad: number;
+    highest_cascade_service: string;
+  };
+  disclaimer: string;
+}
+
+export interface FinancialLossResponse {
+  currency: "CAD";
+  inputs: Record<string, number>;
+  results: {
+    revenue_loss_cad: number;
+    gross_productivity_loss_cad: number;
+    overlap_deduction_cad: number;
+    productivity_loss_cad: number;
+    direct_recovery_expenditure_cad: number;
+    total_business_impact_cad: number;
+    cost_per_minute_cad: number;
+  };
+  double_counting_guard: string;
+  duration_comparison: Array<{
+    duration_label: string;
+    hours: number;
+    revenue_loss_cad: number;
+    productivity_loss_cad: number;
+    direct_recovery_cad: number;
+    total_impact_cad: number;
+  }>;
+  strategy_comparison: Array<{
+    strategy_id: string;
+    strategy_name: string;
+    recovery_hours: number;
+    total_impact_cad: number;
+    monthly_dr_cost_cad: number;
+  }>;
+  disclaimer: string;
+}
+
+export interface QuantitativeRiskResponse {
+  currency: "CAD";
+  formulas: { sle: string; ale: string; rosi: string };
+  before: {
+    asset_value_cad: number;
+    exposure_factor: number;
+    aro: number;
+    sle_cad: number;
+    ale_cad: number;
+  };
+  after: {
+    exposure_factor: number;
+    aro: number;
+    sle_cad: number;
+    ale_cad: number;
+  };
+  comparison: {
+    annualized_loss_reduction_cad: number;
+    annual_control_cost_cad: number;
+    net_annual_benefit_cad: number;
+    rosi_pct: number | null;
+    rosi_display: string;
+    cost_effective: boolean;
+  };
+  sensitivity: Array<{
+    aro_multiplier: string;
+    ale_before_cad: number;
+    ale_after_cad: number;
+    net_benefit_cad: number;
+    rosi_pct: number | null;
+  }>;
+  warnings: string[];
+  disclaimer: string;
+}
+
+export interface BusinessContinuityPlanResponse {
+  scenario_slug: string;
+  scenario_name: string;
+  plan_version: string;
+  service_inventory: Array<{
+    service_uid: string;
+    name: string;
+    tier_label: string;
+    recovery_priority: number;
+    rto_minutes: number;
+    rpo_minutes: number;
+    mtpd_minutes: number;
+    upstream_dependencies: string[];
+    downstream_count: number;
+  }>;
+  response_team: Array<{
+    role: string;
+    lead: string;
+    backup: string;
+    responsibilities: string;
+  }>;
+  communication_procedures: string[];
+  alternative_working_arrangements: string[];
+  backup_and_restoration_requirements: {
+    backup_coverage_pct: number;
+    full_321_compliant_pct: number;
+    immutability_coverage_pct: number;
+    restoration_testing_coverage_pct: number;
+    broken_chains: number;
+    policy_standard: string;
+  };
+  escalation_procedures: Array<{ level: string; trigger: string; owner: string }>;
+  recovery_validation_checklist: string[];
+  exercise_schedule: Array<{ exercise: string; cadence: string; scope: string }>;
+  lessons_learned: string[];
+  pdf_report_type: string;
+}
+
+export interface DrOptimizerStrategyRow {
+  strategy_id: string;
+  strategy_name: string;
+  short_label: string;
+  tier: string;
+  estimated_monthly_cost_cad: number;
+  annualized_operational_cost_cad: number;
+  estimated_recovery_minutes: number;
+  estimated_data_loss_minutes: number;
+  projected_financial_impact_cad: number;
+  expected_availability_pct: number;
+  rto_compliance_pct: number;
+  rpo_compliance_pct: number;
+  remaining_operational_risk: number;
+  resilience_utility_score: number;
+  feasible: boolean;
+  constraint_violations: string[];
+}
+
+export interface DrOptimizerResponse {
+  scenario_slug: string;
+  scenario_name: string;
+  constraints: Record<string, string | number>;
+  feasible: boolean;
+  feasible_count: number;
+  recommended_strategy: DrOptimizerStrategyRow | null;
+  recommendation_summary: string;
+  infeasibility_report: {
+    status: string;
+    reason: string;
+    min_budget_for_technical_targets_cad: number | null;
+    fastest_achievable_recovery_minutes: number;
+    fastest_achievable_strategy: string;
+    suggested_relaxations: string[];
+  } | null;
+  strategies: DrOptimizerStrategyRow[];
+  disclaimer: string;
+}
+
+export interface ExecutiveResilienceResponse {
+  scenario_slug: string;
+  scenario_name: string;
+  distinct_score_notice: string;
+  kpis: {
+    security_posture_score: number;
+    overall_security_risk: number;
+    resilience_readiness_score: number;
+    business_continuity_readiness: number;
+    backup_coverage_pct: number;
+    rto_compliance_pct: number;
+    rpo_compliance_pct: number;
+    estimated_annualized_loss_cad: number;
+    projected_annualized_loss_after_cad: number;
+    estimated_downtime_exposure_cad: number;
+    single_points_of_failure: number;
+    critical_dependencies_count: number;
+  };
+  risk_heatmap: BiaOverviewResponse["heatmap"];
+  financial_exposure: Array<{ service: string; hourly_cad: number; four_hour_cad: number }>;
+  cost_vs_availability: Array<{
+    strategy: string;
+    monthly_cost_cad: number;
+    downtime_cost_cad: number;
+    availability_pct: number;
+    recovery_minutes: number;
+  }>;
+  utilization_analytics: {
+    avg_cpu_pct: number;
+    avg_memory_pct: number;
+    avg_storage_pct: number;
+    underutilized_count: number;
+  };
+  before_after_comparison: Array<{ metric: string; current: number; projected: number }>;
+  strategy_recommendations: Array<{ angle: string; strategy: string; rationale: string }>;
+  disclaimer: string;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -2624,4 +2869,53 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  resilienceBia: (scenario?: string) =>
+    request<BiaOverviewResponse>(`/resilience/bia${toQueryString({ scenario })}`),
+  calculateFinancialLoss: (payload: {
+    scenario?: string;
+    avg_hourly_revenue_cad: number;
+    revenue_affected_pct: number;
+    affected_employees: number;
+    avg_hourly_employee_cost_cad: number;
+    productivity_loss_pct: number;
+    downtime_hours: number;
+    recovery_expenses_cad: number;
+    contractual_penalties_cad: number;
+    lost_data_recovery_cad: number;
+    revenue_staff_overlap_pct?: number;
+    disaster_type?: string;
+  }) =>
+    request<FinancialLossResponse>("/resilience/bia/financial-loss", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  calculateQuantitativeRisk: (payload: {
+    asset_value_cad: number;
+    exposure_factor: number;
+    aro_before: number;
+    exposure_factor_after?: number | null;
+    aro_after?: number | null;
+    annual_control_cost_cad: number;
+  }) =>
+    request<QuantitativeRiskResponse>("/resilience/bia/quantitative-risk", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  resilienceBcp: (scenario?: string) =>
+    request<BusinessContinuityPlanResponse>(`/resilience/bcp${toQueryString({ scenario })}`),
+  optimizeDrStrategy: (payload: {
+    scenario?: string;
+    monthly_budget_cad: number;
+    max_downtime_minutes: number;
+    max_data_loss_minutes: number;
+    business_criticality: "critical" | "high" | "medium" | "low";
+    min_availability_pct: number;
+    disaster_type?: string;
+  }) =>
+    request<DrOptimizerResponse>("/resilience/optimizer", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  executiveResilience: (scenario?: string) =>
+    request<ExecutiveResilienceResponse>(`/resilience/executive${toQueryString({ scenario })}`),
 };

@@ -7,7 +7,6 @@ import { AppProvider } from "@/context/AppContext";
 import { BackupManagementPage } from "@/pages/BackupManagementPage";
 import { RecoveryPlanningPage } from "@/pages/RecoveryPlanningPage";
 import { ResilienceOverviewPage } from "@/pages/ResilienceOverviewPage";
-import { ResiliencePhase2PreviewPage } from "@/pages/ResiliencePhase2PreviewPage";
 import { ResourceManagementPage } from "@/pages/ResourceManagementPage";
 
 function wrap(ui: React.ReactElement) {
@@ -458,11 +457,5 @@ describe("OBSCURA v2.0 Phase 1 — Cloud Resilience & Recovery UI", () => {
     await user.type(rtoInput, "500");
     expect(screen.getByText(/Invalid configuration: Target RTO/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Apply Targets/i })).toBeDisabled();
-  });
-
-  it("renders Phase 2 preview roadmap page cleanly", () => {
-    render(wrap(<ResiliencePhase2PreviewPage module="dr-simulator" />));
-    expect(screen.getByText("Disaster Recovery Simulator")).toBeInTheDocument();
-    expect(screen.getByText(/v2.0 Phase 2 Roadmap/i)).toBeInTheDocument();
   });
 });

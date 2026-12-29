@@ -22,6 +22,14 @@ from app.db.models import (
     Scenario,
 )
 from app.db.session import get_db
+from app.engines.bia_continuity_engine import (
+    build_business_continuity_plan,
+    build_business_impact_analysis,
+    build_executive_resilience_dashboard,
+    calculate_financial_downtime_loss,
+    calculate_quantitative_risk,
+    optimize_dr_strategy,
+)
 from app.engines.dr_simulator_engine import (
     compare_recovery_strategies,
     get_dr_catalog,
@@ -42,6 +50,7 @@ from app.engines.resilience_engine import (
     simulate_backup_action,
     simulate_resource_action,
 )
+from app.engines.risk_engine import calculate_posture_score
 
 router = APIRouter(prefix="/resilience", tags=["Cloud Resilience & Recovery"])
 
@@ -151,6 +160,57 @@ class DrExerciseRequest(BaseModel):
         pattern=(
             "^(backup_and_restore|pilot_light|warm_standby|hot_standby|"
             "active_passive|active_active)$"
+        ),
+    )
+
+
+class FinancialLossRequest(BaseModel):
+    scenario: str | None = None
+    avg_hourly_revenue_cad: float = Field(default=48000.0, ge=0.0, le=50_000_000.0)
+    revenue_affected_pct: float = Field(default=75.0, ge=0.0, le=100.0)
+    affected_employees: int = Field(default=120, ge=0, le=500_000)
+    avg_hourly_employee_cost_cad: float = Field(default=68.0, ge=0.0, le=2000.0)
+    productivity_loss_pct: float = Field(default=60.0, ge=0.0, le=100.0)
+    downtime_hours: float = Field(default=4.0, gt=0.0, le=720.0)
+    recovery_expenses_cad: float = Field(default=18500.0, ge=0.0, le=50_000_000.0)
+    contractual_penalties_cad: float = Field(default=12000.0, ge=0.0, le=50_000_000.0)
+    lost_data_recovery_cad: float = Field(default=9500.0, ge=0.0, le=50_000_000.0)
+    revenue_staff_overlap_pct: float = Field(default=25.0, ge=0.0, le=100.0)
+    disaster_type: str = Field(
+        default="cloud_region_outage",
+        pattern=(
+            "^(primary_server_failure|cloud_region_outage|availability_zone_failure|"
+            "database_corruption|storage_failure|network_connectivity_failure|"
+            "power_outage|backup_restoration_failure|ransomware_disruption)$"
+        ),
+    )
+
+
+class QuantitativeRiskRequest(BaseModel):
+    asset_value_cad: float = Field(default=1_250_000.0, ge=0.0, le=1_000_000_000.0)
+    exposure_factor: float = Field(default=0.35, ge=0.0, le=1.0)
+    aro_before: float = Field(default=0.45, ge=0.0, le=100.0)
+    exposure_factor_after: float | None = Field(default=0.18, ge=0.0, le=1.0)
+    aro_after: float | None = Field(default=0.20, ge=0.0, le=100.0)
+    annual_control_cost_cad: float = Field(default=65000.0, ge=0.0, le=100_000_000.0)
+
+
+class DrOptimizerRequest(BaseModel):
+    scenario: str | None = None
+    monthly_budget_cad: float = Field(default=110000.0, ge=0.0, le=50_000_000.0)
+    max_downtime_minutes: float = Field(default=60.0, gt=0.0, le=43200.0)
+    max_data_loss_minutes: float = Field(default=20.0, ge=0.0, le=43200.0)
+    business_criticality: str = Field(
+        default="critical",
+        pattern="^(critical|high|medium|low)$",
+    )
+    min_availability_pct: float = Field(default=99.9, ge=95.0, le=99.999)
+    disaster_type: str = Field(
+        default="cloud_region_outage",
+        pattern=(
+            "^(primary_server_failure|cloud_region_outage|availability_zone_failure|"
+            "database_corruption|storage_failure|network_connectivity_failure|"
+            "power_outage|backup_restoration_failure|ransomware_disruption)$"
         ),
     )
 
@@ -1322,3 +1382,178 @@ def execute_virtual_dr_exercise(
         )
         db.commit()
     return result
+
+
+@router.get("/bia", summary="Business Impact Analysis, 4-tier classification, and blast radius")
+def get_business_impact_analysis(
+    scenario: str | None = Query(default=None),
+    _principal: AuthPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    sc = resolve_scenario(db, scenario)
+    if sc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Synthetic scenario not found.",
+        )
+    bundle = _load_scenario_resilience_bundle(db, sc)
+    return build_business_impact_analysis(
+        scenario_slug=sc.slug,
+        scenario_name=sc.name,
+        recovery_eval=bundle["recovery_eval"],
+        profiles=bundle["profiles"],
+    )
+
+
+@router.post(
+    "/bia/financial-loss",
+    summary="Calculate hypothetical CAD downtime financial impact with double-counting guard",
+)
+def run_financial_loss_calculator(
+    payload: FinancialLossRequest,
+    _principal: AuthPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    sc = resolve_scenario(db, payload.scenario)
+    if sc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Synthetic scenario not found.",
+        )
+    bundle = _load_scenario_resilience_bundle(db, sc)
+    comp = compare_recovery_strategies(
+        scenario_slug=sc.slug,
+        scenario_name=sc.name,
+        profiles=bundle["profiles"],
+        backup_summary=bundle["backup_summary"],
+        recovery_eval=bundle["recovery_eval"],
+        disaster_type=payload.disaster_type,
+        failover_mode="automatic",
+    )
+    return calculate_financial_downtime_loss(
+        avg_hourly_revenue_cad=payload.avg_hourly_revenue_cad,
+        revenue_affected_pct=payload.revenue_affected_pct,
+        affected_employees=payload.affected_employees,
+        avg_hourly_employee_cost_cad=payload.avg_hourly_employee_cost_cad,
+        productivity_loss_pct=payload.productivity_loss_pct,
+        downtime_hours=payload.downtime_hours,
+        recovery_expenses_cad=payload.recovery_expenses_cad,
+        contractual_penalties_cad=payload.contractual_penalties_cad,
+        lost_data_recovery_cad=payload.lost_data_recovery_cad,
+        revenue_staff_overlap_pct=payload.revenue_staff_overlap_pct,
+        strategy_comparison=comp["comparisons"],
+    )
+
+
+@router.post(
+    "/bia/quantitative-risk",
+    summary="Calculate educational SLE, ALE, Net Annual Benefit, and ROSI in CAD",
+)
+def run_quantitative_risk_calculator(
+    payload: QuantitativeRiskRequest,
+    _principal: AuthPrincipal = Depends(get_current_principal),
+) -> dict[str, Any]:
+    return calculate_quantitative_risk(
+        asset_value_cad=payload.asset_value_cad,
+        exposure_factor=payload.exposure_factor,
+        aro_before=payload.aro_before,
+        exposure_factor_after=payload.exposure_factor_after,
+        aro_after=payload.aro_after,
+        annual_control_cost_cad=payload.annual_control_cost_cad,
+    )
+
+
+@router.get("/bcp", summary="Interactive Business Continuity Plan builder data for scenario")
+def get_business_continuity_plan(
+    scenario: str | None = Query(default=None),
+    _principal: AuthPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    sc = resolve_scenario(db, scenario)
+    if sc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Synthetic scenario not found.",
+        )
+    bundle = _load_scenario_resilience_bundle(db, sc)
+    bia = build_business_impact_analysis(
+        scenario_slug=sc.slug,
+        scenario_name=sc.name,
+        recovery_eval=bundle["recovery_eval"],
+        profiles=bundle["profiles"],
+    )
+    return build_business_continuity_plan(
+        scenario_slug=sc.slug,
+        scenario_name=sc.name,
+        bia_data=bia,
+        backup_summary=bundle["backup_summary"],
+        recovery_eval=bundle["recovery_eval"],
+    )
+
+
+@router.post(
+    "/optimizer",
+    summary="Optimize DR strategy against CAD budget, RTO, RPO, and availability constraints",
+)
+def run_dr_strategy_optimizer(
+    payload: DrOptimizerRequest,
+    _principal: AuthPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    sc = resolve_scenario(db, payload.scenario)
+    if sc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Synthetic scenario not found.",
+        )
+    bundle = _load_scenario_resilience_bundle(db, sc)
+    return optimize_dr_strategy(
+        scenario_slug=sc.slug,
+        scenario_name=sc.name,
+        profiles=bundle["profiles"],
+        backup_summary=bundle["backup_summary"],
+        recovery_eval=bundle["recovery_eval"],
+        monthly_budget_cad=payload.monthly_budget_cad,
+        max_downtime_minutes=payload.max_downtime_minutes,
+        max_data_loss_minutes=payload.max_data_loss_minutes,
+        business_criticality=payload.business_criticality,
+        min_availability_pct=payload.min_availability_pct,
+        disaster_type=payload.disaster_type,
+    )
+
+
+@router.get("/executive", summary="Consolidated Executive Cloud Resilience Dashboard")
+def get_executive_resilience_dashboard(
+    scenario: str | None = Query(default=None),
+    _principal: AuthPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    sc = resolve_scenario(db, scenario)
+    if sc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Synthetic scenario not found.",
+        )
+    bundle = _load_scenario_resilience_bundle(db, sc)
+    resources = bundle["resources"]
+    posture_score, overall_risk = calculate_posture_score(
+        {r.resource_uid: float(r.risk_score) for r in resources},
+        {r.resource_uid: str(r.business_criticality) for r in resources},
+    )
+    bia = build_business_impact_analysis(
+        scenario_slug=sc.slug,
+        scenario_name=sc.name,
+        recovery_eval=bundle["recovery_eval"],
+        profiles=bundle["profiles"],
+    )
+    return build_executive_resilience_dashboard(
+        scenario_slug=sc.slug,
+        scenario_name=sc.name,
+        security_posture_score=posture_score,
+        overall_security_risk=overall_risk,
+        profiles=bundle["profiles"],
+        backup_summary=bundle["backup_summary"],
+        recovery_eval=bundle["recovery_eval"],
+        readiness=bundle["readiness"],
+        bia_data=bia,
+    )
