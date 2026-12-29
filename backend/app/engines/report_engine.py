@@ -26,18 +26,46 @@ from sqlalchemy.orm import Session
 
 from app.core.csv_safety import sanitize_csv_row
 from app.db.models import (
+    BackupJob,
+    BusinessService,
     CloudResource,
     Finding,
     IAMIdentity,
     Policy,
     PolicyEvaluation,
+    ResilienceModelConfig,
+    ResourceResilienceProfile,
     RiskModelConfig,
     Scenario,
     SimulationScenario,
 )
+from app.engines.bia_continuity_engine import (
+    USD_TO_CAD,
+    build_business_continuity_plan,
+    build_business_impact_analysis,
+    build_executive_resilience_dashboard,
+    calculate_quantitative_risk,
+)
 from app.engines.compliance_engine import evaluate_compliance_for_scenario
-from app.engines.pipeline import _policy_orm_to_def, _resource_orm_to_dict, risk_settings_from_orm
+from app.engines.dr_simulator_engine import (
+    compare_recovery_strategies,
+    simulate_disaster_recovery,
+)
+from app.engines.pipeline import (
+    _policy_orm_to_def,
+    _resource_orm_to_dict,
+    ensure_resilience_seeded,
+    risk_settings_from_orm,
+)
 from app.engines.privacy_engine import build_privacy_overview
+from app.engines.resilience_engine import (
+    STATEFUL_BACKUP_TYPES,
+    ResilienceWeights,
+    calculate_resilience_readiness_score,
+    evaluate_321_and_backup_controls,
+    evaluate_backup_chains,
+    evaluate_business_services_recovery,
+)
 from app.engines.risk_engine import calculate_posture_score
 from app.engines.simulator_engine import (
     PREDEFINED_PRESETS,
@@ -137,6 +165,76 @@ REPORT_CATALOG: list[dict[str, str]] = [
         "description": (
             "Breakdown of open, under-review, in-progress, accepted-risk, and "
             "policy-verified resolved findings across teams."
+        ),
+    },
+    {
+        "report_type": "business_impact_analysis",
+        "title": "Business Impact Analysis",
+        "subtitle": "4-Tier Criticality Classification, MTPD/RTO/RPO & Cascade Exposure",
+        "category": "Resilience",
+        "description": (
+            "Service-by-service operational, financial, reputational, and customer "
+            "impact assessment with downstream dependency blast radius."
+        ),
+    },
+    {
+        "report_type": "business_continuity_plan",
+        "title": "Business Continuity Plan",
+        "subtitle": "Response Roles, Communication Trees, Escalation & Validation Checklist",
+        "category": "Resilience",
+        "description": (
+            "Actionable synthetic organization continuity plan covering priorities, "
+            "fictional response teams, backup standards, and exercise cadence."
+        ),
+    },
+    {
+        "report_type": "disaster_recovery_plan",
+        "title": "Disaster Recovery Plan",
+        "subtitle": "Failover Sequencing, Failback Validation & Target RTO/RPO Alignment",
+        "category": "Resilience",
+        "description": (
+            "Simulated regional failover plan documenting chronological recovery "
+            "milestones, service RTO/RPO compliance, and backup chain risks."
+        ),
+    },
+    {
+        "report_type": "financial_risk_assessment",
+        "title": "Financial Risk Assessment",
+        "subtitle": "Hypothetical CAD Downtime Exposure, SLE, ALE & ROSI Analysis",
+        "category": "Resilience",
+        "description": (
+            "Educational quantitative risk model contrasting annualized loss "
+            "expectancy before and after resilience investments in CAD."
+        ),
+    },
+    {
+        "report_type": "backup_restoration_readiness",
+        "title": "Backup and Restoration Readiness",
+        "subtitle": "3-2-1 Strategy, Immutability, Chain Integrity & Sandbox Restore Drills",
+        "category": "Resilience",
+        "description": (
+            "Detailed governance review separating succeeded backup jobs from "
+            "verified restorable backups across AWS, Azure, and GCP."
+        ),
+    },
+    {
+        "report_type": "recovery_strategy_comparison",
+        "title": "Recovery Strategy Comparison",
+        "subtitle": "Six-Model Cost, RTO, RPO & Operational Risk Trade-Off Evaluation",
+        "category": "Resilience",
+        "description": (
+            "Apples-to-apples comparison of Backup & Restore, Pilot Light, Warm "
+            "Standby, Hot Standby, Active-Passive, and Active-Active architectures."
+        ),
+    },
+    {
+        "report_type": "executive_cloud_resilience",
+        "title": "Executive Cloud Resilience Summary",
+        "subtitle": "Consolidated Security, Resilience, Continuity & Financial Risk Brief",
+        "category": "Executive",
+        "description": (
+            "Board-level v2.0 synthesis keeping cybersecurity risk, resilience "
+            "readiness, continuity readiness, and financial ALE strictly distinct."
         ),
     },
 ]
@@ -265,9 +363,7 @@ def build_report_data(
                     res.provider.upper() if res else "-",
                     f.severity.upper(),
                     f"{f.risk_score:.1f}",
-                    "MFA"
-                    if f.category == "mfa"
-                    else f.category.replace("_", " ").title(),
+                    "MFA" if f.category == "mfa" else f.category.replace("_", " ").title(),
                 ]
             )
         recommendations = [
@@ -625,7 +721,7 @@ def build_report_data(
             ),
         ]
 
-    else:  # remediation_progress
+    elif report_type == "remediation_progress":
         st_counts = Counter(f.status for f in findings)
         total_f = len(findings)
         res_pct = round((st_counts.get("resolved", 0) / total_f) * 100.0, 1) if total_f else 100.0
@@ -680,6 +776,501 @@ def build_report_data(
                 "controls remain effective."
             ),
         ]
+
+    else:
+        # OBSCURA v2.0 Resilience, Continuity, DR & Financial Report Suite (7 types)
+        ensure_resilience_seeded(db, scenario, force_reseed=False)
+        profs_orm = list(
+            db.scalars(
+                select(ResourceResilienceProfile).where(
+                    ResourceResilienceProfile.scenario_id == scenario.id
+                )
+            ).all()
+        )
+        profiles_list = [
+            {
+                "resource_id": p.resource_id,
+                "resource_uid": res_by_id[p.resource_id].resource_uid,
+                "name": res_by_id[p.resource_id].name,
+                "provider": res_by_id[p.resource_id].provider,
+                "resource_type": res_by_id[p.resource_id].resource_type,
+                "environment": res_by_id[p.resource_id].environment,
+                "business_criticality": res_by_id[p.resource_id].business_criticality,
+                "lifecycle_state": p.lifecycle_state,
+                "cpu_utilization_pct": p.cpu_utilization_pct,
+                "memory_utilization_pct": p.memory_utilization_pct,
+                "storage_utilization_pct": p.storage_utilization_pct,
+                "is_underutilized": p.is_underutilized,
+                "monthly_cost_usd": p.monthly_cost_usd,
+                "availability_model": p.availability_model,
+                "replica_count": p.replica_count,
+                "load_balanced": p.load_balanced,
+                "multi_zone": p.multi_zone,
+                "multi_region": p.multi_region,
+                "is_single_point_of_failure": p.is_single_point_of_failure,
+            }
+            for p in profs_orm
+            if p.resource_id in res_by_id
+        ]
+        bkps_orm = list(
+            db.scalars(
+                select(BackupJob)
+                .where(BackupJob.scenario_id == scenario.id)
+                .order_by(BackupJob.backup_uid.asc())
+            ).all()
+        )
+        bkps_raw = [
+            {
+                "resource_uid": res_by_id[b.resource_id].resource_uid,
+                "resource_name": res_by_id[b.resource_id].name,
+                "provider": res_by_id[b.resource_id].provider,
+                "backup_uid": b.backup_uid,
+                "backup_type": b.backup_type,
+                "chain_root_uid": b.chain_root_uid,
+                "parent_backup_uid": b.parent_backup_uid,
+                "frequency": b.frequency,
+                "copy_count": b.copy_count,
+                "storage_media_type": b.storage_media_type,
+                "is_offsite": b.is_offsite,
+                "immutable": b.immutable,
+                "job_status": b.job_status,
+                "integrity_status": b.integrity_status,
+                "restoration_test_status": b.restoration_test_status,
+                "retention_days": b.retention_days,
+            }
+            for b in bkps_orm
+            if b.resource_id in res_by_id
+        ]
+        eval_bkps = evaluate_backup_chains(bkps_raw)
+        eligible_uids = {
+            r.resource_uid for r in resources if r.resource_type in STATEFUL_BACKUP_TYPES
+        }
+        bkp_summary = evaluate_321_and_backup_controls(
+            eval_bkps,
+            eligible_resource_uids=eligible_uids,
+        )
+        svcs_orm = list(
+            db.scalars(
+                select(BusinessService)
+                .where(BusinessService.scenario_id == scenario.id)
+                .order_by(BusinessService.recovery_priority.asc())
+            ).all()
+        )
+        rec_eval = evaluate_business_services_recovery(
+            [
+                {
+                    "service_uid": s.service_uid,
+                    "name": s.name,
+                    "description": s.description,
+                    "department": s.department,
+                    "business_criticality": s.business_criticality,
+                    "recovery_priority": s.recovery_priority,
+                    "target_rto_minutes": s.target_rto_minutes,
+                    "target_rpo_minutes": s.target_rpo_minutes,
+                    "mtpd_minutes": s.mtpd_minutes,
+                    "simulated_recovery_minutes": s.simulated_recovery_minutes,
+                    "simulated_data_loss_minutes": s.simulated_data_loss_minutes,
+                    "mttr_minutes": s.mttr_minutes,
+                    "mtbf_hours": s.mtbf_hours,
+                    "latest_recoverable_backup_uid": s.latest_recoverable_backup_uid,
+                    "linked_resource_uids_json": list(s.linked_resource_uids_json or []),
+                    "dependency_service_uids_json": list(s.dependency_service_uids_json or []),
+                }
+                for s in svcs_orm
+            ]
+        )
+        rm_cfg = db.scalar(
+            select(ResilienceModelConfig).where(ResilienceModelConfig.is_active.is_(True))
+        )
+        r_weights = (
+            ResilienceWeights(
+                w_backup_coverage=rm_cfg.w_backup_coverage,
+                w_rto_compliance=rm_cfg.w_rto_compliance,
+                w_rpo_compliance=rm_cfg.w_rpo_compliance,
+                w_redundancy=rm_cfg.w_redundancy,
+                w_restoration_testing=rm_cfg.w_restoration_testing,
+                w_dependency_resilience=rm_cfg.w_dependency_resilience,
+            )
+            if rm_cfg
+            else ResilienceWeights()
+        )
+        readiness = calculate_resilience_readiness_score(
+            backup_summary=bkp_summary,
+            recovery_summary=rec_eval["summary"],
+            profiles=profiles_list,
+            weights=r_weights,
+        )
+        bia_data = build_business_impact_analysis(
+            scenario_slug=scenario.slug,
+            scenario_name=scenario.name,
+            recovery_eval=rec_eval,
+            profiles=profiles_list,
+        )
+
+        if report_type == "business_impact_analysis":
+            kpis = [
+                {
+                    "label": "Classified Services",
+                    "value": str(bia_data["summary"]["total_services"]),
+                },
+                {
+                    "label": "Tier 1 Mission Critical",
+                    "value": str(bia_data["summary"]["tier_1_count"]),
+                },
+                {
+                    "label": "Hourly Exposure (CAD)",
+                    "value": f"${bia_data['summary']['total_hourly_revenue_exposure_cad']:,.0f}",
+                },
+                {
+                    "label": "Top Cascade Hub",
+                    "value": str(bia_data["summary"]["highest_cascade_service"])[:20],
+                },
+            ]
+            executive_summary = (
+                f"Business Impact Analysis for '{scenario.name}' classifies "
+                f"{bia_data['summary']['total_services']} fictional services across Tiers 1-4 "
+                f"with hypothetical combined hourly exposure of CAD "
+                f"${bia_data['summary']['total_hourly_revenue_exposure_cad']:,.0f}/hr."
+            )
+            chart_title = "Composite Business Criticality by Service"
+            chart_data = [
+                {"label": s["name"][:14], "value": float(s["composite_criticality_score"])}
+                for s in bia_data["services"][:6]
+            ]
+            table_headers = ["Service", "Tier", "MTPD", "RTO/RPO", "CAD/hr", "Cascade"]
+            for s in bia_data["services"]:
+                table_rows.append(
+                    [
+                        s["name"][:22],
+                        s["tier_label"].split(":")[0],
+                        f"{s['mtpd_minutes']:.0f}m",
+                        f"{s['target_rto_minutes']:.0f}/{s['target_rpo_minutes']:.0f}m",
+                        f"${s['hourly_revenue_exposure_cad']:,.0f}",
+                        str(len(s["downstream_impacted_services"])),
+                    ]
+                )
+            recommendations = [
+                "Prioritize Tier 1 services (Identity, Payments, Customer DB) for multi-region HA.",
+                "Align upstream Identity Management recovery time strictly beneath dependent RTOs.",
+                "Review hypothetical CAD downtime estimates annually with finance stakeholders.",
+            ]
+
+        elif report_type == "business_continuity_plan":
+            bcp = build_business_continuity_plan(
+                scenario_slug=scenario.slug,
+                scenario_name=scenario.name,
+                bia_data=bia_data,
+                backup_summary=bkp_summary,
+                recovery_eval=rec_eval,
+            )
+            kpis = [
+                {"label": "Plan Version", "value": "BCP v2.0"},
+                {"label": "Protected Services", "value": str(len(bcp["service_inventory"]))},
+                {
+                    "label": "3-2-1 Compliance",
+                    "value": f"{bkp_summary['strategy_321']['full_321_compliant_pct']}%",
+                },
+                {
+                    "label": "Immutability",
+                    "value": f"{bkp_summary['separate_controls']['immutability_coverage_pct']}%",
+                },
+            ]
+            executive_summary = (
+                f"Synthetic Business Continuity Plan for '{scenario.name}' defining fictional "
+                "response team roles, 4-level escalation thresholds, remote working fallbacks, "
+                "3-2-1 backup requirements, validation checklists, and virtual exercise cadence."
+            )
+            chart_title = "Backup & Continuity Readiness Controls (%)"
+            chart_data = [
+                {"label": "Backup Cov", "value": float(bkp_summary["backup_coverage_pct"])},
+                {
+                    "label": "3-2-1 Rule",
+                    "value": float(bkp_summary["strategy_321"]["full_321_compliant_pct"]),
+                },
+                {
+                    "label": "Immutable",
+                    "value": float(bkp_summary["separate_controls"]["immutability_coverage_pct"]),
+                },
+                {
+                    "label": "Restore Test",
+                    "value": float(
+                        bkp_summary["separate_controls"]["restoration_testing_coverage_pct"]
+                    ),
+                },
+            ]
+            table_headers = ["Priority", "Service", "Tier", "RTO", "RPO", "MTPD"]
+            for row in bcp["service_inventory"]:
+                table_rows.append(
+                    [
+                        f"P{row['recovery_priority']}",
+                        row["name"][:22],
+                        row["tier_label"].split(":")[0],
+                        f"{row['rto_minutes']:.0f}m",
+                        f"{row['rpo_minutes']:.0f}m",
+                        f"{row['mtpd_minutes']:.0f}m",
+                    ]
+                )
+            recommendations = list(bcp["lessons_learned"])
+
+        elif report_type == "disaster_recovery_plan":
+            dr_sim = simulate_disaster_recovery(
+                scenario_slug=scenario.slug,
+                scenario_name=scenario.name,
+                profiles=profiles_list,
+                backup_summary=bkp_summary,
+                recovery_eval=rec_eval,
+                disaster_type="cloud_region_outage",
+                recovery_strategy="warm_standby",
+                failover_mode="automatic",
+            )
+            kpis = [
+                {
+                    "label": "Sim RTO (Warm)",
+                    "value": f"{dr_sim['metrics']['simulated_recovery_minutes']}m",
+                },
+                {
+                    "label": "Sim RPO",
+                    "value": f"{dr_sim['metrics']['estimated_data_loss_minutes']}m",
+                },
+                {
+                    "label": "Full Failback",
+                    "value": f"{dr_sim['metrics']['full_failback_minutes']}m",
+                },
+                {
+                    "label": "Services Restored",
+                    "value": f"{dr_sim['metrics']['services_restored_pct']}%",
+                },
+            ]
+            executive_summary = (
+                f"Simulated Disaster Recovery Plan for '{scenario.name}' modeling a Cloud Region "
+                f"Outage using Warm Standby automatic failover: simulated restoration completes in "
+                f"{dr_sim['metrics']['simulated_recovery_minutes']}m with "
+                f"{dr_sim['metrics']['rto_compliance_pct']}% service RTO compliance."
+            )
+            chart_title = "Chronological Failover & Failback Stages (Elapsed Min)"
+            chart_data = [
+                {"label": st["title"][:12], "value": float(st["elapsed_minutes"])}
+                for st in dr_sim["timeline"][1:]
+            ]
+            table_headers = ["Stage", "Phase", "Elapsed", "Step Min", "Summary"]
+            for st in dr_sim["timeline"]:
+                table_rows.append(
+                    [
+                        st["title"][:22],
+                        st["phase_tag"],
+                        f"T+{st['elapsed_minutes']}m",
+                        f"+{st['step_duration_minutes']}m",
+                        st["summary"][:36],
+                    ]
+                )
+            recommendations = list(dr_sim["assumptions"][:3])
+
+        elif report_type == "financial_risk_assessment":
+            hourly_rev = float(bia_data["summary"]["total_hourly_revenue_exposure_cad"])
+            qrisk = calculate_quantitative_risk(
+                asset_value_cad=round(hourly_rev * 18.0, 2),
+                exposure_factor=0.35,
+                aro_before=0.45,
+                exposure_factor_after=0.18,
+                aro_after=0.22,
+                annual_control_cost_cad=round(
+                    sum(float(p["monthly_cost_usd"]) for p in profiles_list)
+                    * 0.28
+                    * USD_TO_CAD
+                    * 1.8,
+                    2,
+                ),
+            )
+            kpis = [
+                {"label": "SLE Before (CAD)", "value": f"${qrisk['before']['sle_cad']:,.0f}"},
+                {"label": "ALE Before (CAD)", "value": f"${qrisk['before']['ale_cad']:,.0f}"},
+                {"label": "ALE After (CAD)", "value": f"${qrisk['after']['ale_cad']:,.0f}"},
+                {"label": "Simulated ROSI", "value": qrisk["comparison"]["rosi_display"]},
+            ]
+            executive_summary = (
+                f"Hypothetical CAD quantitative risk assessment for '{scenario.name}': "
+                f"baseline ALE is CAD ${qrisk['before']['ale_cad']:,.0f}/yr, projected to decline "
+                f"to CAD ${qrisk['after']['ale_cad']:,.0f}/yr after resilience controls "
+                f"(Net Benefit: CAD ${qrisk['comparison']['net_annual_benefit_cad']:,.0f}/yr)."
+            )
+            chart_title = "ALE Sensitivity Across ARO Multipliers (CAD)"
+            chart_data = [
+                {"label": s["aro_multiplier"], "value": float(s["ale_before_cad"])}
+                for s in qrisk["sensitivity"]
+            ]
+            table_headers = ["ARO Mult", "ALE Before", "ALE After", "Net Benefit", "ROSI"]
+            for s in qrisk["sensitivity"]:
+                table_rows.append(
+                    [
+                        s["aro_multiplier"],
+                        f"${s['ale_before_cad']:,.0f}",
+                        f"${s['ale_after_cad']:,.0f}",
+                        f"${s['net_benefit_cad']:,.0f}",
+                        f"{s['rosi_pct']}%" if s["rosi_pct"] is not None else "N/A",
+                    ]
+                )
+            recommendations = [
+                "Treat all SLE, ALE, and ROSI estimates as sensitivity-bounded decision aids.",
+                "Validate asset values and downtime overlap rates with finance stakeholders.",
+                "Avoid double-counting revenue loss and revenue-generating employee labor.",
+            ]
+
+        elif report_type == "backup_restoration_readiness":
+            kpis = [
+                {"label": "Backup Coverage", "value": f"{bkp_summary['backup_coverage_pct']}%"},
+                {
+                    "label": "Job Success Rate",
+                    "value": f"{bkp_summary['backup_success_rate_pct']}%",
+                },
+                {
+                    "label": "Verified Restorable",
+                    "value": str(bkp_summary["verified_restorable_jobs"]),
+                },
+                {"label": "Broken Chains", "value": str(bkp_summary["broken_chains"])},
+            ]
+            executive_summary = (
+                f"Backup governance assessment across {bkp_summary['total_backup_jobs']} synthetic "
+                f"jobs in '{scenario.name}': {bkp_summary['verified_restorable_jobs']} Verified "
+                f"Restorable, {bkp_summary['untested_succeeded_jobs']} succeeded without restore "
+                f"tests, and {bkp_summary['broken_chains']} have broken ancestor chains."
+            )
+            chart_title = "3-2-1 & Separate Backup Controls (%)"
+            chart_data = [
+                {
+                    "label": "3 Copies",
+                    "value": float(bkp_summary["strategy_321"]["three_copies_pct"]),
+                },
+                {
+                    "label": "2 Media",
+                    "value": float(bkp_summary["strategy_321"]["two_media_types_pct"]),
+                },
+                {
+                    "label": "1 Off-Site",
+                    "value": float(bkp_summary["strategy_321"]["one_offsite_copy_pct"]),
+                },
+                {
+                    "label": "Immutable",
+                    "value": float(bkp_summary["separate_controls"]["immutability_coverage_pct"]),
+                },
+                {
+                    "label": "Restore Test",
+                    "value": float(
+                        bkp_summary["separate_controls"]["restoration_testing_coverage_pct"]
+                    ),
+                },
+            ]
+            table_headers = ["Backup ID", "Resource", "Type", "Status", "Chain", "Verified"]
+            for b in eval_bkps[:30]:
+                table_rows.append(
+                    [
+                        b["backup_uid"],
+                        b["resource_uid"][:20],
+                        b["backup_type"],
+                        b["job_status"],
+                        "Valid" if b["chain_valid"] else "Broken",
+                        "Yes" if b["verified_restorable"] else "No",
+                    ]
+                )
+            recommendations = [
+                "Never equate a succeeded backup job with verified restorability.",
+                "Repair all broken incremental ancestor chains immediately via fresh full backups.",
+                "Expand WORM immutability across all Tier 1 and Tier 2 off-site vaults.",
+            ]
+
+        elif report_type == "recovery_strategy_comparison":
+            comp = compare_recovery_strategies(
+                scenario_slug=scenario.slug,
+                scenario_name=scenario.name,
+                profiles=profiles_list,
+                backup_summary=bkp_summary,
+                recovery_eval=rec_eval,
+                disaster_type="cloud_region_outage",
+                failover_mode="automatic",
+            )
+            min_monthly_cad = (
+                min(c["monthly_infrastructure_cost_usd"] for c in comp["comparisons"]) * USD_TO_CAD
+            )
+            kpis = [
+                {"label": "Strategies Compared", "value": "6"},
+                {"label": "Disaster Model", "value": "Region Outage"},
+                {
+                    "label": "Fastest RTO",
+                    "value": f"{min(c['recovery_duration_minutes'] for c in comp['comparisons'])}m",
+                },
+                {
+                    "label": "Lowest Monthly CAD",
+                    "value": f"${min_monthly_cad:,.0f}",
+                },
+            ]
+            executive_summary = (
+                f"Six-strategy Disaster Recovery comparison for '{scenario.name}' under identical "
+                "Cloud Region Outage starting conditions, contrasting recovery speed, data loss, "
+                "standby spend, downtime cost, and residual operational risk."
+            )
+            chart_title = "Simulated Recovery Duration by Strategy (Minutes)"
+            chart_data = [
+                {"label": c["short_label"][:12], "value": float(c["recovery_duration_minutes"])}
+                for c in comp["comparisons"]
+            ]
+            table_headers = ["Strategy", "RTO", "RPO", "DR/mo CAD", "RTO Met", "Risk"]
+            for c in comp["comparisons"]:
+                table_rows.append(
+                    [
+                        c["short_label"],
+                        f"{c['recovery_duration_minutes']}m",
+                        f"{c['estimated_data_loss_minutes']}m",
+                        f"${c['monthly_infrastructure_cost_usd'] * USD_TO_CAD:,.0f}",
+                        f"{c['rto_compliance_pct']}%",
+                        f"{c['remaining_operational_risk']}/100",
+                    ]
+                )
+            recommendations = [r["rationale"] for r in comp["recommendations"]]
+
+        else:  # executive_cloud_resilience
+            exec_dash = build_executive_resilience_dashboard(
+                scenario_slug=scenario.slug,
+                scenario_name=scenario.name,
+                security_posture_score=posture_score,
+                overall_security_risk=overall_risk,
+                profiles=profiles_list,
+                backup_summary=bkp_summary,
+                recovery_eval=rec_eval,
+                readiness=readiness,
+                bia_data=bia_data,
+            )
+            ek = exec_dash["kpis"]
+            kpis = [
+                {"label": "Security Posture", "value": f"{ek['security_posture_score']}/100"},
+                {"label": "Resilience Score", "value": f"{ek['resilience_readiness_score']}/100"},
+                {"label": "BC Readiness", "value": f"{ek['business_continuity_readiness']}/100"},
+                {
+                    "label": "Est. ALE (CAD)",
+                    "value": f"${ek['estimated_annualized_loss_cad']:,.0f}",
+                },
+            ]
+            executive_summary = (
+                f"Consolidated OBSCURA v2.0 Executive Resilience brief for '{scenario.name}'. "
+                f"Security Posture ({ek['security_posture_score']}/100), Resilience Readiness "
+                f"({ek['resilience_readiness_score']}/100), Business Continuity Readiness "
+                f"({ek['business_continuity_readiness']}/100), and Financial ALE Exposure "
+                f"(CAD ${ek['estimated_annualized_loss_cad']:,.0f}/yr) are reported independently."
+            )
+            chart_title = "Current vs Projected Resilience Indices"
+            chart_data = [
+                {"label": b["metric"][:12], "value": float(b["current"])}
+                for b in exec_dash["before_after_comparison"]
+            ]
+            table_headers = ["Index / Metric", "Current", "Projected", "Separation Scope"]
+            for b in exec_dash["before_after_comparison"]:
+                table_rows.append(
+                    [
+                        b["metric"],
+                        f"{b['current']}",
+                        f"{b['projected']}",
+                        "Independent Index",
+                    ]
+                )
+            recommendations = [r["rationale"] for r in exec_dash["strategy_recommendations"]]
 
     return {
         "report_type": report_type,

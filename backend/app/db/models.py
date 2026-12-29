@@ -480,3 +480,207 @@ class AuditLog(Base):
     details_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+# ==============================================================================
+# OBSCURA v2.0 — Cloud Resilience & Disaster Recovery (Phase 1 Additive Models)
+# ==============================================================================
+
+
+class ResourceResilienceProfile(Base):
+    """Per-resource utilization, lifecycle, cost, HA, and SPOF telemetry."""
+
+    __tablename__ = "resource_resilience_profiles"
+    __table_args__ = (
+        UniqueConstraint("scenario_id", "resource_id", name="uq_res_profile_scenario_resource"),
+        Index("ix_res_profile_scenario_dept", "scenario_id", "department"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    scenario_id: Mapped[int] = mapped_column(
+        ForeignKey("scenarios.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    resource_id: Mapped[int] = mapped_column(
+        ForeignKey("cloud_resources.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    lifecycle_state: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
+    provisioning_status: Mapped[str] = mapped_column(String(24), nullable=False, default="healthy")
+    department: Mapped[str] = mapped_column(String(64), nullable=False, default="Platform")
+    tier_size: Mapped[str] = mapped_column(String(24), nullable=False, default="medium")
+    cpu_utilization_pct: Mapped[float] = mapped_column(Float, nullable=False, default=45.0)
+    memory_utilization_pct: Mapped[float] = mapped_column(Float, nullable=False, default=52.0)
+    storage_utilization_pct: Mapped[float] = mapped_column(Float, nullable=False, default=58.0)
+    network_utilization_pct: Mapped[float] = mapped_column(Float, nullable=False, default=32.0)
+    allocated_capacity_units: Mapped[float] = mapped_column(Float, nullable=False, default=100.0)
+    consumed_capacity_units: Mapped[float] = mapped_column(Float, nullable=False, default=52.0)
+    storage_capacity_gb: Mapped[float] = mapped_column(Float, nullable=False, default=500.0)
+    storage_used_gb: Mapped[float] = mapped_column(Float, nullable=False, default=260.0)
+    is_underutilized: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    monthly_cost_usd: Mapped[float] = mapped_column(Float, nullable=False, default=180.0)
+    availability_model: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="single_instance",
+    )
+    primary_zone: Mapped[str] = mapped_column(String(48), nullable=False, default="zone-a")
+    secondary_zone: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    replica_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    load_balanced: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    multi_zone: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    multi_region: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    measured_availability_pct: Mapped[float] = mapped_column(
+        Float,
+        nullable=False,
+        default=99.9,
+    )
+    is_single_point_of_failure: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+    )
+    spof_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    backup_location: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class BackupJob(Base):
+    """Synthetic backup record supporting chain dependencies, 3-2-1, immutability, and testing."""
+
+    __tablename__ = "backup_jobs"
+    __table_args__ = (
+        UniqueConstraint("scenario_id", "backup_uid", name="uq_backup_scenario_uid"),
+        Index("ix_backup_jobs_scenario_resource", "scenario_id", "resource_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    scenario_id: Mapped[int] = mapped_column(
+        ForeignKey("scenarios.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    resource_id: Mapped[int] = mapped_column(
+        ForeignKey("cloud_resources.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    backup_uid: Mapped[str] = mapped_column(String(64), nullable=False)
+    backup_type: Mapped[str] = mapped_column(String(24), nullable=False, default="full")
+    chain_root_uid: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    parent_backup_uid: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    frequency: Mapped[str] = mapped_column(String(24), nullable=False, default="daily")
+    last_backup_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_scheduled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    size_gb: Mapped[float] = mapped_column(Float, nullable=False, default=120.0)
+    storage_location: Mapped[str] = mapped_column(String(80), nullable=False)
+    storage_media_type: Mapped[str] = mapped_column(
+        String(36),
+        nullable=False,
+        default="object_storage",
+    )
+    is_offsite: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    copy_count: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
+    retention_days: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+    encrypted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    immutable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    job_status: Mapped[str] = mapped_column(String(24), nullable=False, default="succeeded")
+    integrity_status: Mapped[str] = mapped_column(String(24), nullable=False, default="verified")
+    restoration_test_status: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="not_tested",
+    )
+    last_restoration_test_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    estimated_restore_minutes: Mapped[float] = mapped_column(Float, nullable=False, default=45.0)
+    rpo_gap_minutes: Mapped[float] = mapped_column(Float, nullable=False, default=60.0)
+
+
+class BusinessService(Base):
+    """Fictional business service recovery plan with RTO, RPO, MTTR, MTBF, and MTPD."""
+
+    __tablename__ = "business_services"
+    __table_args__ = (
+        UniqueConstraint("scenario_id", "service_uid", name="uq_service_scenario_uid"),
+        Index("ix_business_services_scenario", "scenario_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    scenario_id: Mapped[int] = mapped_column(
+        ForeignKey("scenarios.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    service_uid: Mapped[str] = mapped_column(String(64), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    department: Mapped[str] = mapped_column(String(64), nullable=False)
+    business_criticality: Mapped[str] = mapped_column(String(24), nullable=False)
+    recovery_priority: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    target_rto_minutes: Mapped[float] = mapped_column(Float, nullable=False)
+    target_rpo_minutes: Mapped[float] = mapped_column(Float, nullable=False)
+    mtpd_minutes: Mapped[float] = mapped_column(Float, nullable=False)
+    simulated_recovery_minutes: Mapped[float | None] = mapped_column(Float, nullable=True)
+    simulated_data_loss_minutes: Mapped[float | None] = mapped_column(Float, nullable=True)
+    mttr_minutes: Mapped[float] = mapped_column(Float, nullable=False, default=45.0)
+    mtbf_hours: Mapped[float] = mapped_column(Float, nullable=False, default=720.0)
+    latest_recoverable_backup_uid: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    linked_resource_uids_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    dependency_service_uids_json: Mapped[list[str]] = mapped_column(
+        JSON,
+        nullable=False,
+        default=list,
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class ResilienceOutageEvent(Base):
+    """Deterministic synthetic 90-day outage & availability timeline record."""
+
+    __tablename__ = "resilience_outage_events"
+    __table_args__ = (
+        UniqueConstraint("scenario_id", "event_uid", name="uq_outage_scenario_uid"),
+        Index("ix_outage_events_scenario_date", "scenario_id", "occurred_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    scenario_id: Mapped[int] = mapped_column(
+        ForeignKey("scenarios.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    event_uid: Mapped[str] = mapped_column(String(64), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    region: Mapped[str] = mapped_column(String(48), nullable=False)
+    service_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    cause_category: Mapped[str] = mapped_column(String(48), nullable=False)
+    duration_minutes: Mapped[float] = mapped_column(Float, nullable=False)
+    recovered_via_failover: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    availability_impact_pct: Mapped[float] = mapped_column(Float, nullable=False, default=0.01)
+    summary: Mapped[str] = mapped_column(String(255), nullable=False)
+
+
+class ResilienceModelConfig(Base):
+    """Configurable 6-factor experimental resilience readiness weights."""
+
+    __tablename__ = "resilience_model_configs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(
+        String(96),
+        unique=True,
+        nullable=False,
+        default="OBSCURA Experimental Resilience Model",
+    )
+    w_backup_coverage: Mapped[float] = mapped_column(Float, nullable=False, default=0.20)
+    w_rto_compliance: Mapped[float] = mapped_column(Float, nullable=False, default=0.20)
+    w_rpo_compliance: Mapped[float] = mapped_column(Float, nullable=False, default=0.20)
+    w_redundancy: Mapped[float] = mapped_column(Float, nullable=False, default=0.15)
+    w_restoration_testing: Mapped[float] = mapped_column(Float, nullable=False, default=0.15)
+    w_dependency_resilience: Mapped[float] = mapped_column(Float, nullable=False, default=0.10)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="system")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)

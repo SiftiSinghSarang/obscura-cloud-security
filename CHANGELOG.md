@@ -1,6 +1,25 @@
 # Changelog
 
-All notable milestone deliveries for **OBSCURA — Cloud Security Posture Management & Risk Simulation Platform**.
+All notable milestone deliveries for **OBSCURA v2.0 — Cloud Security, Risk Management & Disaster Recovery Simulation Platform**.
+
+## [2.0.0] — Cloud Resilience, Disaster Recovery & Business Continuity Suite
+### Phase 3 — Business Continuity, Financial Impact Analysis & Final Release Preparation
+- Implemented **Business Impact Analysis (BIA)** classifying 8 fictional services across Tiers 1–4 (`Mission Critical` through `Non-Critical`) with an interactive criticality heatmap and transitive outage blast-radius cascade analyzer.
+- Implemented **CAD Financial Loss Calculator** with explicit revenue-generating staff overlap deduplication to prevent double-counting, plus outage duration (`1h–48h`) and 6-strategy financial impact comparisons.
+- Implemented **Quantitative Risk Calculator** (`SLE = AV × EF`, `ALE = SLE × ARO`, Net Annual Benefit, `ROSI`) with zero-cost control safe handling, missing-data disclosures, and `0.5×–2.0×` ARO sensitivity analysis.
+- Implemented **Business Continuity Plan (BCP) Builder** with fictional response teams, 4-level escalation procedures, communication plans, alternative working fallbacks, interactive validation checklists, exercise cadence, and 1-click PDF export.
+- Implemented **DR Strategy Optimizer** evaluating all 6 DR architectures against CAD monthly budget, max RTO, max RPO, criticality, and availability constraints, with explicit infeasibility diagnosis and relaxation guidance.
+- Implemented **Executive Resilience Dashboard** (`/resilience/executive`) presenting Security Posture, Resilience Readiness, Business Continuity Readiness, and Financial ALE Exposure as mathematically distinct indices.
+- Added **7 new downloadable ReportLab PDF & CSV reports** (total **15 reports**): Business Impact Analysis, Business Continuity Plan, Disaster Recovery Plan, Financial Risk Assessment, Backup and Restoration Readiness, Recovery Strategy Comparison, and Executive Cloud Resilience Summary.
+- Verified **138/138 Pytest (`95%` coverage)**, **31/31 Vitest (`70.18%` overall / `98.07%` API client)**, **2/2 Playwright E2E across all 21 routes**, and single-service Render Docker production build (`58.9s`).
+
+### Phase 2 — Interactive Disaster Recovery & Failover Simulation
+- Built **Disaster Recovery Simulator** (`/resilience/dr-simulator`) supporting **9 predefined fictional disaster scenarios**, **6 recovery strategies**, Automatic vs. Manual failover, and animated 9-node topology transitions across 5 color-coded operational states (`Healthy`, `Degraded`, `Offline`, `Recovering`, `Restored`).
+- Added interactive **7-stage chronological failover & controlled failback timeline** with Play/Pause/Step/Restart/Reset controls, service-by-service RTO/RPO verification, backup chain & immutability penalties, 6-strategy comparative dashboard, and **4 strictly virtual DR exercises** (Tabletop, Walkthrough, Parallel, Virtual Full Interruption).
+
+### Phase 1 — Resource Management, Resilience Overview, Backup Governance & Recovery Planning
+- Added 5 additive database tables via reversible Alembic migration `a4c9f218d102` preserving all v1.0 datasets and research results.
+- Implemented **Resource Management** (`/resilience/resources`), **Resilience Overview** (`/resilience/overview`) with configurable 6-factor Resilience Readiness Score and Interactive Availability/$\beta$-Factor Calculator, **Backup Management** (`/resilience/backups`) with 3-2-1 assessment, separate Immutability/Restoration controls, and accurate backup chain dependency modeling, **Recovery Planning** (`/resilience/recovery-planning`) enforcing `RTO <= MTPD` and conservative `Unknown` evidence handling, and the **Infrastructure Map Resilience & SPOF Overlay**.
 
 ## [0.8.0] — Phase 8: Final QA, Hardening, Optimization & Deployment Readiness
 - Added OWASP CSV formula injection sanitization (`backend/app/core/csv_safety.py`) across all 6 CSV export endpoints.

@@ -47,6 +47,41 @@ const ResearchLabPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
+const ResourceManagementPage = lazy(() =>
+  import("@/pages/ResourceManagementPage").then((m) => ({
+    default: m.ResourceManagementPage,
+  })),
+);
+const ResilienceOverviewPage = lazy(() =>
+  import("@/pages/ResilienceOverviewPage").then((m) => ({
+    default: m.ResilienceOverviewPage,
+  })),
+);
+const BackupManagementPage = lazy(() =>
+  import("@/pages/BackupManagementPage").then((m) => ({
+    default: m.BackupManagementPage,
+  })),
+);
+const RecoveryPlanningPage = lazy(() =>
+  import("@/pages/RecoveryPlanningPage").then((m) => ({
+    default: m.RecoveryPlanningPage,
+  })),
+);
+const DisasterRecoverySimulatorPage = lazy(() =>
+  import("@/pages/DisasterRecoverySimulatorPage").then((m) => ({
+    default: m.DisasterRecoverySimulatorPage,
+  })),
+);
+const BusinessImpactAnalysisPage = lazy(() =>
+  import("@/pages/BusinessImpactAnalysisPage").then((m) => ({
+    default: m.BusinessImpactAnalysisPage,
+  })),
+);
+const ExecutiveResiliencePage = lazy(() =>
+  import("@/pages/ExecutiveResiliencePage").then((m) => ({
+    default: m.ExecutiveResiliencePage,
+  })),
+);
 
 const defaultQueryClient = new QueryClient({
   defaultOptions: {
@@ -91,6 +126,13 @@ export function AppRoutes() {
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/research-lab" element={<ResearchLabPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/resilience/resources" element={<ResourceManagementPage />} />
+          <Route path="/resilience/overview" element={<ResilienceOverviewPage />} />
+          <Route path="/resilience/backups" element={<BackupManagementPage />} />
+          <Route path="/resilience/recovery-planning" element={<RecoveryPlanningPage />} />
+          <Route path="/resilience/dr-simulator" element={<DisasterRecoverySimulatorPage />} />
+          <Route path="/resilience/business-impact" element={<BusinessImpactAnalysisPage />} />
+          <Route path="/resilience/executive" element={<ExecutiveResiliencePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

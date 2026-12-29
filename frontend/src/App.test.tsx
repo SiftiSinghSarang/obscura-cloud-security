@@ -846,7 +846,7 @@ describe("OBSCURA Phase 3 — Overview, Cloud Inventory & Security Findings", ()
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<App queryClient={qc} />);
 
-    expect(NAV_ITEMS).toHaveLength(14);
+    expect(NAV_ITEMS).toHaveLength(21);
     expect(screen.getAllByText("OBSCURA").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("SS")).toBeInTheDocument();
 

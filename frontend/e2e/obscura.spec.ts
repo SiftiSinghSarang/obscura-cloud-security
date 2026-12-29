@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 const SHOT_DIR = path.resolve(process.cwd(), "../docs/screenshots");
 
 test.describe("OBSCURA End-to-End Functional, Responsive & Screenshot Suite", () => {
-  test("verifies all 14 routes with zero console/HTTP errors and captures 13 high-res screenshots", async ({
+  test("verifies all 21 routes with zero console/HTTP errors and captures 17 high-res screenshots", async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -122,11 +122,42 @@ test.describe("OBSCURA End-to-End Functional, Responsive & Screenshot Suite", ()
       ["/remediation", "Remediation Centre"],
       ["/activity-logs", "Activity Logs"],
       ["/settings", "Settings"],
+      ["/resilience/resources", "Resource Management"],
+      ["/resilience/backups", "Backup Management"],
+      ["/resilience/recovery-planning", "Recovery Planning"],
     ] as const) {
       await page.goto(route);
       await expect(page.getByRole("heading", { name: heading })).toBeVisible();
       await page.waitForLoadState("networkidle");
     }
+
+    // 14. Resilience Overview
+    await page.goto("/resilience/overview");
+    await expect(page.getByRole("heading", { name: "Resilience Overview" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: path.join(SHOT_DIR, "14-resilience-overview.png") });
+
+    // 15. Disaster Recovery Simulator
+    await page.goto("/resilience/dr-simulator");
+    await expect(page.getByRole("heading", { name: "Disaster Recovery Simulator" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: path.join(SHOT_DIR, "15-dr-simulator.png") });
+
+    // 16. Business Impact Analysis
+    await page.goto("/resilience/business-impact");
+    await expect(page.getByRole("heading", { name: "Business Impact Analysis" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: path.join(SHOT_DIR, "16-business-impact-analysis.png") });
+
+    // 17. Executive Resilience Dashboard
+    await page.goto("/resilience/executive");
+    await expect(page.getByRole("heading", { name: "Executive Resilience" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: path.join(SHOT_DIR, "17-executive-resilience.png") });
 
     expect(consoleErrors, `Console errors: ${consoleErrors.join("; ")}`).toEqual([]);
     expect(httpErrors, `HTTP errors: ${httpErrors.join("; ")}`).toEqual([]);

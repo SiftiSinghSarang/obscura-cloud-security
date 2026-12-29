@@ -135,6 +135,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       queryClient.invalidateQueries({ queryKey: ["analytics-overview"] }),
       queryClient.invalidateQueries({ queryKey: ["remediation-board"] }),
       queryClient.invalidateQueries({ queryKey: ["report-preview"] }),
+      queryClient.invalidateQueries({ queryKey: ["resilience-overview"] }),
+      queryClient.invalidateQueries({ queryKey: ["resilience-resources"] }),
+      queryClient.invalidateQueries({ queryKey: ["resilience-backups"] }),
+      queryClient.invalidateQueries({ queryKey: ["resilience-recovery"] }),
+      queryClient.invalidateQueries({ queryKey: ["dr-catalog"] }),
+      queryClient.invalidateQueries({ queryKey: ["resilience-bia"] }),
+      queryClient.invalidateQueries({ queryKey: ["resilience-bcp"] }),
+      queryClient.invalidateQueries({ queryKey: ["resilience-executive"] }),
+      queryClient.invalidateQueries({ queryKey: ["infra-graph"] }),
     ]);
   };
 

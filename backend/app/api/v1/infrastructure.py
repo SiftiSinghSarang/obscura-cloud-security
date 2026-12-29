@@ -9,7 +9,12 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.inventory import ResourceDetailResponse, get_resource_detail
 from app.core.security import AuthPrincipal, get_current_principal
-from app.db.models import CloudResource, Finding, ResourceRelationship
+from app.db.models import (
+    CloudResource,
+    Finding,
+    ResourceRelationship,
+    ResourceResilienceProfile,
+)
 from app.db.session import get_db
 from app.engines.pipeline import resolve_scenario
 from app.engines.risk_engine import classify_risk_tier
@@ -59,6 +64,8 @@ class GroupClusterNode(BaseModel):
     highest_risk_tier: str
     expanded: bool
     sample_uids: list[str]
+    spof_count: int = 0
+    redundant_count: int = 0
 
 
 class GraphResourceNode(BaseModel):
@@ -79,6 +86,14 @@ class GraphResourceNode(BaseModel):
     posture_score: float
     risk_tier: str
     open_findings_count: int
+    availability_model: str | None = None
+    primary_zone: str | None = None
+    secondary_zone: str | None = None
+    replica_count: int = 1
+    is_single_point_of_failure: bool = False
+    spof_reason: str | None = None
+    backup_location: str | None = None
+    measured_availability_pct: float | None = None
 
 
 class GraphEdgeItem(BaseModel):
@@ -146,6 +161,7 @@ def get_infrastructure_graph(
     search: str | None = Query(default=None, max_length=120),
     expanded_groups: str | None = Query(default=None, max_length=600),
     max_per_group: int = Query(default=10, ge=3, le=30),
+    include_resilience: bool = Query(default=False),
     _principal: AuthPrincipal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ) -> InfrastructureGraphResponse:
@@ -194,6 +210,7 @@ def get_infrastructure_graph(
 
     # Open finding counts per matched resource
     open_map: dict[int, int] = {}
+    resilience_map: dict[int, ResourceResilienceProfile] = {}
     if matched_ids:
         open_rows = db.execute(
             select(Finding.resource_id, func.count(Finding.id))
@@ -205,13 +222,18 @@ def get_infrastructure_graph(
             .group_by(Finding.resource_id)
         ).all()
         open_map = {int(rid): int(cnt) for rid, cnt in open_rows}
+        prof_rows = list(
+            db.scalars(
+                select(ResourceResilienceProfile).where(
+                    ResourceResilienceProfile.scenario_id == sc.id,
+                    ResourceResilienceProfile.resource_id.in_(matched_ids),
+                )
+            ).all()
+        )
+        resilience_map = {p.resource_id: p for p in prof_rows}
 
     # Build provider hubs & resource-type cluster groups
-    expanded_set = {
-        g.strip()
-        for g in (expanded_groups or "").split(",")
-        if g.strip()
-    }
+    expanded_set = {g.strip() for g in (expanded_groups or "").split(",") if g.strip()}
     # Auto-expand groups if user searched or narrowed to <= 18 matching resources
     auto_expand_all = bool(needle) or (0 < len(matched) <= 18)
 
@@ -265,12 +287,25 @@ def get_infrastructure_graph(
                 highest_risk_tier=classify_risk_tier(max_risk),
                 expanded=is_expanded,
                 sample_uids=[r.resource_uid for r in glist[:4]],
+                spof_count=sum(
+                    1
+                    for r in glist
+                    if resilience_map.get(r.id) is not None
+                    and resilience_map[r.id].is_single_point_of_failure
+                ),
+                redundant_count=sum(
+                    1
+                    for r in glist
+                    if resilience_map.get(r.id) is not None
+                    and resilience_map[r.id].replica_count >= 2
+                ),
             )
         )
 
         if is_expanded:
             for r in glist[:max_per_group]:
                 visible_res_ids.add(r.id)
+                prof = resilience_map.get(r.id)
                 resource_nodes.append(
                     GraphResourceNode(
                         id=f"res:{r.resource_uid}",
@@ -290,6 +325,16 @@ def get_infrastructure_graph(
                         posture_score=round(max(0.0, 100.0 - r.risk_score), 1),
                         risk_tier=classify_risk_tier(r.risk_score),
                         open_findings_count=open_map.get(r.id, 0),
+                        availability_model=prof.availability_model if prof else None,
+                        primary_zone=prof.primary_zone if prof else None,
+                        secondary_zone=prof.secondary_zone if prof else None,
+                        replica_count=prof.replica_count if prof else 1,
+                        is_single_point_of_failure=prof.is_single_point_of_failure
+                        if prof
+                        else False,
+                        spof_reason=prof.spof_reason if prof else None,
+                        backup_location=prof.backup_location if prof else None,
+                        measured_availability_pct=prof.measured_availability_pct if prof else None,
                     )
                 )
 
@@ -362,6 +407,44 @@ def get_infrastructure_graph(
                 animated=rel_type in {"reads_from", "accesses", "encrypts"},
             )
         )
+
+    # 4. Optional Resilience Overlay edges (backup vault links & multi-zone redundancy paths)
+    if include_resilience:
+        backup_group_by_prov = {
+            g.provider: g.id for g in group_nodes if g.resource_type == "backup_resource"
+        }
+        for rn in resource_nodes:
+            if (
+                rn.backup_location
+                and rn.provider in backup_group_by_prov
+                and rn.resource_type != "backup_resource"
+            ):
+                edges.append(
+                    GraphEdgeItem(
+                        id=f"resilience:backup:{rn.resource_uid}",
+                        source=rn.id,
+                        target=backup_group_by_prov[rn.provider],
+                        relationship_type="replicates_backup",
+                        edge_count=1,
+                        animated=True,
+                    )
+                )
+        for g in group_nodes:
+            if (
+                g.redundant_count > 0
+                and g.provider in backup_group_by_prov
+                and g.id != backup_group_by_prov[g.provider]
+            ):
+                edges.append(
+                    GraphEdgeItem(
+                        id=f"resilience:ha:{g.group_key}",
+                        source=g.id,
+                        target=backup_group_by_prov[g.provider],
+                        relationship_type="recovery_dependency",
+                        edge_count=g.redundant_count,
+                        animated=False,
+                    )
+                )
 
     compute_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     visible_node_count = len(provider_nodes) + len(group_nodes) + len(resource_nodes)

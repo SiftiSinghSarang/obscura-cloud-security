@@ -18,6 +18,7 @@ import {
   ArrowRight,
   Download,
   Expand,
+  HeartPulse,
   Layers,
   Minimize2,
   RotateCcw,
@@ -64,6 +65,8 @@ const EDGE_COLORS: Record<string, string> = {
   backs_up: "#8B5E0B",
   logs_to: "#93788A",
   accesses: "#FFAB65",
+  replicates_backup: "#216944",
+  recovery_dependency: "#7B2465",
 };
 
 function computeEditorialLayout(
@@ -71,6 +74,7 @@ function computeEditorialLayout(
   focusedNodeId: string | null,
   connectedNodeIds: Set<string>,
   selectedResourceUid: string | null,
+  showResilience: boolean,
   onToggleExpand: (groupKey: string) => void,
 ): { nodes: Node[]; edges: Edge[] } {
   const nodes: Node[] = [];
@@ -91,30 +95,32 @@ function computeEditorialLayout(
     // 2. Place Resource Group Clusters in a crisp 2-column grid beneath each Provider
     const provGroups = data.group_nodes.filter((g) => g.provider === hub.provider);
     let currentY = 165;
-    let expandedRowY = 580;
+    const groupRowHeight = showResilience ? 116 : 94;
+    let expandedRowY = showResilience ? 710 : 580;
 
     provGroups.forEach((grp, gIdx) => {
       const col = gIdx % 2;
       const row = Math.floor(gIdx / 2);
       const gx = xBase + col * 245;
-      const gy = currentY + row * 94;
+      const gy = currentY + row * groupRowHeight;
       const gDimmed = Boolean(focusedNodeId && !connectedNodeIds.has(grp.id));
 
       nodes.push({
         id: grp.id,
         type: "groupCluster",
         position: { x: gx, y: gy },
-        data: { ...grp, dimmed: gDimmed, onToggleExpand },
+        data: { ...grp, dimmed: gDimmed, showResilience, onToggleExpand },
       });
 
       // 3. Place Expanded Individual Synthetic Resource Nodes cleanly below the clusters
       if (grp.expanded) {
         const children = data.resource_nodes.filter((r) => r.group_key === grp.group_key);
+        const rowH = showResilience ? 142 : 102;
         children.forEach((res, rIdx) => {
           const rCol = rIdx % 2;
           const rRow = Math.floor(rIdx / 2);
           const rx = xBase + rCol * 225;
-          const ry = expandedRowY + rRow * 102;
+          const ry = expandedRowY + rRow * rowH;
           const rDimmed = Boolean(focusedNodeId && !connectedNodeIds.has(res.id));
           nodes.push({
             id: res.id,
@@ -122,12 +128,13 @@ function computeEditorialLayout(
             position: { x: rx, y: ry },
             data: {
               ...res,
+              showResilience,
               selected: selectedResourceUid === res.resource_uid,
               dimmed: rDimmed,
             },
           });
         });
-        expandedRowY += Math.ceil(children.length / 2) * 102 + 36;
+        expandedRowY += Math.ceil(children.length / 2) * rowH + 36;
       }
     });
     // Guarantee non-zero spacing when provider has >0 groups
@@ -205,6 +212,7 @@ export function InfrastructureMapPage() {
   const [selectedResourceUid, setSelectedResourceUid] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [showResilience, setShowResilience] = useState(false);
 
   // Reset selected node when switching organization scenarios
   useEffect(() => {
@@ -238,6 +246,7 @@ export function InfrastructureMapPage() {
       controlCoverage,
       search.trim(),
       expandedGroups.join(","),
+      showResilience,
     ],
     queryFn: () =>
       api.infrastructureGraph({
@@ -251,6 +260,7 @@ export function InfrastructureMapPage() {
         search: search.trim() || undefined,
         expanded_groups: expandedGroups.join(",") || undefined,
         max_per_group: 8,
+        include_resilience: showResilience,
       }),
   });
 
@@ -285,9 +295,10 @@ export function InfrastructureMapPage() {
       focusedNodeId,
       connectedNodeIds,
       selectedResourceUid,
+      showResilience,
       toggleGroup,
     );
-  }, [graphQuery.data, focusedNodeId, connectedNodeIds, selectedResourceUid, toggleGroup]);
+  }, [graphQuery.data, focusedNodeId, connectedNodeIds, selectedResourceUid, showResilience, toggleGroup]);
 
   const handleNodeClick = (_: React.MouseEvent, node: Node) => {
     setFocusedNodeId((prev) => (prev === node.id ? null : node.id));
@@ -355,6 +366,14 @@ export function InfrastructureMapPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant={showResilience ? "primary" : "secondary"}
+                onClick={() => setShowResilience((prev) => !prev)}
+              >
+                <HeartPulse className="h-3.5 w-3.5" />
+                {showResilience ? "Resilience Overlay: ON" : "Resilience & SPOF Overlay"}
+              </Button>
               <Button
                 size="sm"
                 variant="secondary"
