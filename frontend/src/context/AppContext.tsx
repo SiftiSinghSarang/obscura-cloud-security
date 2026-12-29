@@ -139,6 +139,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       queryClient.invalidateQueries({ queryKey: ["resilience-resources"] }),
       queryClient.invalidateQueries({ queryKey: ["resilience-backups"] }),
       queryClient.invalidateQueries({ queryKey: ["resilience-recovery"] }),
+      queryClient.invalidateQueries({ queryKey: ["dr-catalog"] }),
       queryClient.invalidateQueries({ queryKey: ["infra-graph"] }),
     ]);
   };

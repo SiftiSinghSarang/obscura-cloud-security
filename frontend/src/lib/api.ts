@@ -1885,6 +1885,175 @@ export interface RecoveryPlansResponse {
   resilience_score: number;
 }
 
+export type DrNodeState = "healthy" | "degraded" | "offline" | "recovering" | "restored";
+
+export interface DrDisasterScenarioItem {
+  id: string;
+  name: string;
+  category: string;
+  severity: string;
+  blast_radius: string;
+  description: string;
+  downtime_cost_per_min_usd: number;
+  requires_immutable_backups: boolean;
+}
+
+export interface DrRecoveryStrategyItem {
+  id: string;
+  name: string;
+  short_label: string;
+  tier: string;
+  base_rpo_min: number;
+  infra_cost_multiplier: number;
+  assumptions: string[];
+}
+
+export interface DrExerciseDefinition {
+  id: "tabletop" | "walkthrough" | "parallel" | "full_interruption";
+  name: string;
+  disruption_level: string;
+  recommended_cadence: string;
+  duration_minutes: number;
+  description: string;
+  objectives: string[];
+}
+
+export interface DrCatalogResponse {
+  scenario_slug: string;
+  scenario_name: string;
+  disasters: DrDisasterScenarioItem[];
+  strategies: DrRecoveryStrategyItem[];
+  exercises: DrExerciseDefinition[];
+  baseline_context: {
+    total_resources: number;
+    single_points_of_failure: number;
+    monthly_fleet_cost_usd: number;
+    backup_coverage_pct: number;
+    broken_backup_chains: number;
+    immutability_coverage_pct: number;
+    restoration_testing_coverage_pct: number;
+    total_services: number;
+    unknown_evidence_services: number;
+  };
+  virtual_disclaimer: string;
+}
+
+export interface DrTopologyNode {
+  id: string;
+  label: string;
+  subtitle: string;
+  metric_summary: string;
+  zone_group: "edge" | "primary" | "backup" | "dr";
+  state: DrNodeState;
+}
+
+export interface DrTopologyEdge {
+  id: string;
+  source: string;
+  target: string;
+  label: string;
+  status: "normal" | "failed" | "redirected" | "syncing" | "restored";
+  animated: boolean;
+}
+
+export interface DrTimelineStage {
+  step_index: number;
+  phase_key: string;
+  title: string;
+  phase_tag: string;
+  elapsed_minutes: number;
+  step_duration_minutes: number;
+  summary: string;
+  nodes: DrTopologyNode[];
+  edges: DrTopologyEdge[];
+}
+
+export interface DrSimulationResponse {
+  scenario_slug: string;
+  scenario_name: string;
+  disaster: DrDisasterScenarioItem;
+  strategy: DrRecoveryStrategyItem;
+  failover_mode: "automatic" | "manual";
+  metrics: {
+    simulated_recovery_minutes: number;
+    full_failback_minutes: number;
+    estimated_data_loss_minutes: number;
+    estimated_downtime_cost_usd: number;
+    monthly_dr_infrastructure_cost_usd: number;
+    services_restored_pct: number;
+    rto_compliance_pct: number;
+    rpo_compliance_pct: number;
+    remaining_operational_risk: number;
+    backup_chain_penalty_minutes: number;
+    immutability_penalty_minutes: number;
+  };
+  service_outcomes: Array<{
+    service_uid: string;
+    name: string;
+    business_criticality: string;
+    recovery_priority: number;
+    target_rto_minutes: number;
+    simulated_rto_minutes: number;
+    rto_compliant: boolean;
+    target_rpo_minutes: number;
+    simulated_rpo_minutes: number;
+    rpo_compliant: boolean;
+    mtpd_minutes: number;
+    exceeds_mtpd: boolean;
+  }>;
+  timeline: DrTimelineStage[];
+  assumptions: string[];
+  reversible_notice: string;
+}
+
+export interface DrCompareResponse {
+  scenario_slug: string;
+  scenario_name: string;
+  disaster: DrDisasterScenarioItem;
+  failover_mode: "automatic" | "manual";
+  comparisons: Array<{
+    strategy_id: string;
+    strategy_name: string;
+    short_label: string;
+    tier: string;
+    recovery_duration_minutes: number;
+    full_failback_minutes: number;
+    estimated_data_loss_minutes: number;
+    estimated_downtime_cost_usd: number;
+    monthly_infrastructure_cost_usd: number;
+    total_first_incident_cost_usd: number;
+    services_restored_pct: number;
+    rto_compliance_pct: number;
+    rpo_compliance_pct: number;
+    remaining_operational_risk: number;
+  }>;
+  recommendations: Array<{
+    angle: string;
+    strategy: string;
+    rationale: string;
+  }>;
+  virtual_disclaimer: string;
+}
+
+export interface DrExerciseResponse {
+  scenario_slug: string;
+  scenario_name: string;
+  exercise: DrExerciseDefinition;
+  disaster: DrDisasterScenarioItem;
+  strategy: DrRecoveryStrategyItem;
+  readiness_score: number;
+  outcome_label: string;
+  checkpoints: Array<{
+    id: string;
+    title: string;
+    status: "pass" | "warning" | "fail";
+    finding: string;
+    action: string;
+  }>;
+  simulated_metrics: DrSimulationResponse["metrics"];
+  virtual_safety_notice: string;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -2422,6 +2591,37 @@ export const api = {
       resilience_score: number;
     }>(`/resilience/recovery-plans/${encodeURIComponent(serviceUid)}`, {
       method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  drCatalog: (scenario?: string) =>
+    request<DrCatalogResponse>(`/resilience/dr/catalog${toQueryString({ scenario })}`),
+  runDrSimulation: (payload: {
+    scenario?: string;
+    disaster_type: string;
+    recovery_strategy: string;
+    failover_mode: "automatic" | "manual";
+  }) =>
+    request<DrSimulationResponse>("/resilience/dr/simulate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  compareDrStrategies: (payload: {
+    scenario?: string;
+    disaster_type: string;
+    failover_mode: "automatic" | "manual";
+  }) =>
+    request<DrCompareResponse>("/resilience/dr/compare", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  runDrExercise: (payload: {
+    scenario?: string;
+    exercise_type: "tabletop" | "walkthrough" | "parallel" | "full_interruption";
+    disaster_type: string;
+    recovery_strategy: string;
+  }) =>
+    request<DrExerciseResponse>("/resilience/dr/exercise", {
+      method: "POST",
       body: JSON.stringify(payload),
     }),
 };

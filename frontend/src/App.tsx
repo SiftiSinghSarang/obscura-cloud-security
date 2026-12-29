@@ -67,6 +67,11 @@ const RecoveryPlanningPage = lazy(() =>
     default: m.RecoveryPlanningPage,
   })),
 );
+const DisasterRecoverySimulatorPage = lazy(() =>
+  import("@/pages/DisasterRecoverySimulatorPage").then((m) => ({
+    default: m.DisasterRecoverySimulatorPage,
+  })),
+);
 const ResiliencePhase2PreviewPage = lazy(() =>
   import("@/pages/ResiliencePhase2PreviewPage").then((m) => ({
     default: m.ResiliencePhase2PreviewPage,
@@ -120,10 +125,7 @@ export function AppRoutes() {
           <Route path="/resilience/overview" element={<ResilienceOverviewPage />} />
           <Route path="/resilience/backups" element={<BackupManagementPage />} />
           <Route path="/resilience/recovery-planning" element={<RecoveryPlanningPage />} />
-          <Route
-            path="/resilience/dr-simulator"
-            element={<ResiliencePhase2PreviewPage module="dr-simulator" />}
-          />
+          <Route path="/resilience/dr-simulator" element={<DisasterRecoverySimulatorPage />} />
           <Route
             path="/resilience/business-impact"
             element={<ResiliencePhase2PreviewPage module="business-impact" />}

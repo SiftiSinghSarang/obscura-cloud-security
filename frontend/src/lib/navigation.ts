@@ -216,9 +216,8 @@ export const NAV_ITEMS: NavItem[] = [
     group: "Resilience & Recovery",
     icon: Flame,
     description:
-      "Scheduled for v2.0 Phase 2 — simulated regional failover, cascading outage drills, and ransomware recovery exercises.",
+      "Interactive failover/failback simulator, 9 fictional disasters, 6 DR strategies, and virtual continuity exercises.",
     phase: 10,
-    phase2Preview: true,
   },
   {
     id: "resilience-bia",
@@ -227,8 +226,8 @@ export const NAV_ITEMS: NavItem[] = [
     group: "Resilience & Recovery",
     icon: Briefcase,
     description:
-      "Scheduled for v2.0 Phase 2 — downtime cost curves, critical process prioritization, and continuity governance.",
-    phase: 10,
+      "Scheduled for v2.0 Phase 3 — downtime cost curves, critical process prioritization, and continuity governance.",
+    phase: 11,
     phase2Preview: true,
   },
 ];

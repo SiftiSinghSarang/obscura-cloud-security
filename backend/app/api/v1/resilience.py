@@ -22,6 +22,12 @@ from app.db.models import (
     Scenario,
 )
 from app.db.session import get_db
+from app.engines.dr_simulator_engine import (
+    compare_recovery_strategies,
+    get_dr_catalog,
+    run_virtual_dr_exercise,
+    simulate_disaster_recovery,
+)
 from app.engines.pipeline import resolve_scenario
 from app.engines.resilience_engine import (
     REDUNDANT_MODELS,
@@ -91,6 +97,62 @@ class RecoveryPlanUpdateRequest(BaseModel):
     target_rto_minutes: float = Field(gt=0.0, le=43200.0)
     target_rpo_minutes: float = Field(ge=0.0, le=43200.0)
     mtpd_minutes: float = Field(gt=0.0, le=43200.0)
+
+
+class DrSimulationRequest(BaseModel):
+    scenario: str | None = None
+    disaster_type: str = Field(
+        default="cloud_region_outage",
+        pattern=(
+            "^(primary_server_failure|cloud_region_outage|availability_zone_failure|"
+            "database_corruption|storage_failure|network_connectivity_failure|"
+            "power_outage|backup_restoration_failure|ransomware_disruption)$"
+        ),
+    )
+    recovery_strategy: str = Field(
+        default="warm_standby",
+        pattern=(
+            "^(backup_and_restore|pilot_light|warm_standby|hot_standby|"
+            "active_passive|active_active)$"
+        ),
+    )
+    failover_mode: str = Field(default="automatic", pattern="^(automatic|manual)$")
+
+
+class DrCompareRequest(BaseModel):
+    scenario: str | None = None
+    disaster_type: str = Field(
+        default="cloud_region_outage",
+        pattern=(
+            "^(primary_server_failure|cloud_region_outage|availability_zone_failure|"
+            "database_corruption|storage_failure|network_connectivity_failure|"
+            "power_outage|backup_restoration_failure|ransomware_disruption)$"
+        ),
+    )
+    failover_mode: str = Field(default="automatic", pattern="^(automatic|manual)$")
+
+
+class DrExerciseRequest(BaseModel):
+    scenario: str | None = None
+    exercise_type: str = Field(
+        default="tabletop",
+        pattern="^(tabletop|walkthrough|parallel|full_interruption)$",
+    )
+    disaster_type: str = Field(
+        default="ransomware_disruption",
+        pattern=(
+            "^(primary_server_failure|cloud_region_outage|availability_zone_failure|"
+            "database_corruption|storage_failure|network_connectivity_failure|"
+            "power_outage|backup_restoration_failure|ransomware_disruption)$"
+        ),
+    )
+    recovery_strategy: str = Field(
+        default="warm_standby",
+        pattern=(
+            "^(backup_and_restore|pilot_light|warm_standby|hot_standby|"
+            "active_passive|active_active)$"
+        ),
+    )
 
 
 def _load_resilience_weights(db: Session) -> ResilienceWeights:
@@ -1116,3 +1178,147 @@ def update_recovery_plan(
         "summary": bundle["recovery_eval"]["summary"],
         "resilience_score": bundle["readiness"]["score"],
     }
+
+
+@router.get(
+    "/dr/catalog",
+    summary="List predefined fictional disaster scenarios, strategies, and exercises",
+)
+def get_disaster_recovery_catalog(
+    scenario: str | None = Query(default=None),
+    _principal: AuthPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    sc = resolve_scenario(db, scenario)
+    if sc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Synthetic scenario not found.",
+        )
+    bundle = _load_scenario_resilience_bundle(db, sc)
+    return get_dr_catalog(
+        scenario_slug=sc.slug,
+        scenario_name=sc.name,
+        profiles=bundle["profiles"],
+        backup_summary=bundle["backup_summary"],
+        recovery_eval=bundle["recovery_eval"],
+    )
+
+
+@router.post(
+    "/dr/simulate",
+    summary="Execute an isolated interactive Disaster Recovery & Failover simulation",
+)
+def run_disaster_recovery_simulation(
+    payload: DrSimulationRequest,
+    principal: AuthPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    sc = resolve_scenario(db, payload.scenario)
+    if sc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Synthetic scenario not found.",
+        )
+    bundle = _load_scenario_resilience_bundle(db, sc)
+    result = simulate_disaster_recovery(
+        scenario_slug=sc.slug,
+        scenario_name=sc.name,
+        profiles=bundle["profiles"],
+        backup_summary=bundle["backup_summary"],
+        recovery_eval=bundle["recovery_eval"],
+        disaster_type=payload.disaster_type,
+        recovery_strategy=payload.recovery_strategy,
+        failover_mode=payload.failover_mode,
+    )
+    if not get_settings().public_demo_mode:
+        record_audit_event(
+            db,
+            actor_username=principal.username,
+            actor_role=principal.role,
+            event_type="resilience.dr_simulation",
+            entity_type="disaster_recovery",
+            entity_id=payload.disaster_type,
+            summary=(
+                f"Simulated DR event '{payload.disaster_type}' using "
+                f"'{payload.recovery_strategy}' ({payload.failover_mode} failover)."
+            ),
+            details={
+                "scenario": sc.slug,
+                "rto_min": result["metrics"]["simulated_recovery_minutes"],
+                "rpo_min": result["metrics"]["estimated_data_loss_minutes"],
+            },
+        )
+        db.commit()
+    return result
+
+
+@router.post(
+    "/dr/compare",
+    summary="Compare all 6 DR recovery strategies under identical synthetic starting conditions",
+)
+def compare_disaster_recovery_strategies(
+    payload: DrCompareRequest,
+    _principal: AuthPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    sc = resolve_scenario(db, payload.scenario)
+    if sc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Synthetic scenario not found.",
+        )
+    bundle = _load_scenario_resilience_bundle(db, sc)
+    return compare_recovery_strategies(
+        scenario_slug=sc.slug,
+        scenario_name=sc.name,
+        profiles=bundle["profiles"],
+        backup_summary=bundle["backup_summary"],
+        recovery_eval=bundle["recovery_eval"],
+        disaster_type=payload.disaster_type,
+        failover_mode=payload.failover_mode,
+    )
+
+
+@router.post(
+    "/dr/exercise",
+    summary="Run an educational virtual DR exercise (tabletop, walkthrough, parallel, full)",
+)
+def execute_virtual_dr_exercise(
+    payload: DrExerciseRequest,
+    principal: AuthPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    sc = resolve_scenario(db, payload.scenario)
+    if sc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Synthetic scenario not found.",
+        )
+    bundle = _load_scenario_resilience_bundle(db, sc)
+    result = run_virtual_dr_exercise(
+        scenario_slug=sc.slug,
+        scenario_name=sc.name,
+        profiles=bundle["profiles"],
+        backup_summary=bundle["backup_summary"],
+        recovery_eval=bundle["recovery_eval"],
+        exercise_type=payload.exercise_type,
+        disaster_type=payload.disaster_type,
+        recovery_strategy=payload.recovery_strategy,
+    )
+    if not get_settings().public_demo_mode:
+        record_audit_event(
+            db,
+            actor_username=principal.username,
+            actor_role=principal.role,
+            event_type="resilience.dr_exercise",
+            entity_type="dr_exercise",
+            entity_id=payload.exercise_type,
+            summary=(
+                f"Completed virtual DR {payload.exercise_type} exercise for "
+                f"'{payload.disaster_type}' (score {result['readiness_score']}/100)."
+            ),
+            details={"scenario": sc.slug, "strategy": payload.recovery_strategy},
+        )
+        db.commit()
+    return result
